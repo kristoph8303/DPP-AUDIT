@@ -80,6 +80,8 @@ textarea::placeholder { color: #9aa5a2; }
 .primary-button:hover { background: var(--deep-hover); transform: translateY(-1px); }
 .prototype-note { max-width: 800px; margin: 17px 0 0; color: #87918f; font-size: 10px; line-height: 1.55; }
 .input-error { margin: 12px 0 0; color: #596968; font-size: 12px; }
+.local-case-note { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #dce5e1; border-radius: 7px; color: #536762; background: #f5f8f6; font-size: 11px; }
+.local-case-note a { color: #315e55; font-weight: 600; }
 .preview-section { margin-top: 54px; scroll-margin-top: 20px; }
 .ready-banner { display: flex; align-items: center; gap: 17px; padding: 23px 25px; border: 1px solid #dce5e1; border-radius: 12px; background: #fdfefd; }
 .ready-icon { flex: 0 0 auto; width: 37px; height: 37px; display: grid; place-items: center; border: 1px solid #cbdad5; border-radius: 50%; color: #436b62; font-size: 17px; }

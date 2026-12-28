@@ -45,6 +45,15 @@
 .operator-material-bar { margin-top: 17px; padding: 13px 14px 11px; border: 1px solid #e3e9e6; border-radius: 9px; background: #f9fbfa; }
 .operator-material-bar.is-dragging { border-color: #547d73; background: #eff5f2; }
 .operator-material-bar > label { display: block; margin-bottom: 8px; color: #485854; font-size: 10px; font-weight: 700; }
+.operator-case-controls { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.operator-case-controls label { color: #485854; font-size: 10px; font-weight: 700; }
+.operator-case-controls select { min-width: 180px; max-width: 420px; min-height: 30px; flex: 1; padding: 0 8px; border: 1px solid #dce4e0; border-radius: 5px; color: #536762; background: #fff; font-size: 9px; }
+.operator-run-status { margin: 5px 0 10px; color: #667873; font-size: 9px; line-height: 1.5; }
+.operator-run-status.is-error { color: #9c3d37; }
+.operator-run-report { max-height: 290px; overflow: auto; margin: 8px 0 12px; padding: 12px; border: 1px solid #e0e7e3; border-radius: 6px; color: #53625d; background: #fff; font: 9px/1.55 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.submitted-sources-panel { margin-top: 10px; padding: 11px 13px; border: 1px solid #e3e9e6; border-radius: 7px; color: #53625d; background: #fff; font-size: 9px; }
+.submitted-sources-panel strong { color: #64736e; font-size: 8px; letter-spacing: .08em; text-transform: uppercase; }
+.submitted-sources-panel p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .operator-material-controls { display: flex; align-items: center; gap: 9px; margin-bottom: 9px; }
 .operator-file-button, .operator-quiet-button { display: inline-flex; align-items: center; min-height: 30px; padding: 0 9px; border: 1px solid #dce4e0; border-radius: 5px; color: #536762; background: #fff; font-size: 9px; font-weight: 600; cursor: pointer; }
 .operator-file-button:hover, .operator-quiet-button:hover { background: #eff4f1; }
@@ -83,6 +92,19 @@
 .operator-detail-id { color: #87938f; font-size: 8px; font-weight: 600; }
 .operator-detail .neutral-status { padding: 4px 7px; font-size: 8px; }
 .operator-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 13px; }
+.local-evidence-list { margin-top: 13px; }
+.local-evidence-list > h5, .manual-evidence-form > h5 { margin: 0 0 8px; color: #76837e; font-size: 8px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.local-evidence-card { display: grid; gap: 4px; margin: 6px 0; padding: 9px; border: 1px solid #e1e9e4; border-radius: 6px; color: #53625d; background: #fff; font-size: 9px; overflow-wrap: anywhere; }
+.local-evidence-card > span, .local-evidence-card small { color: #788780; font-size: 8px; }
+.local-evidence-card p { margin: 0; line-height: 1.5; }
+.operator-evidence-empty { margin: 0; color: #899490; font-size: 9px; }
+.manual-evidence-form { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 13px; padding-top: 12px; border-top: 1px solid #e7ece9; }
+.manual-evidence-form > h5 { grid-column: 1 / -1; margin-bottom: 0; }
+.manual-evidence-form label { display: grid; gap: 4px; color: #64736e; font-size: 8px; }
+.manual-evidence-form input, .manual-evidence-form select, .manual-evidence-form textarea { width: 100%; min-height: 29px; padding: 6px 7px; border: 1px solid #dce4e0; border-radius: 5px; color: #344340; background: white; font: 9px/1.45 "Segoe UI", sans-serif; }
+.manual-evidence-form textarea { resize: vertical; }
+.manual-evidence-form .evidence-wide { grid-column: 1 / -1; }
+.manual-evidence-form button { width: max-content; }
 .operator-detail-block h5 { margin: 0 0 4px; color: #76837e; font-size: 8px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .operator-detail-block p { margin: 0; color: #53625d; font-size: 10px; line-height: 1.55; }
 .operator-bottom-note { display: flex; gap: 8px; margin-top: 12px; color: #73817c; font-size: 9px; line-height: 1.5; }
@@ -113,6 +135,11 @@
   .operator-material-controls { flex-wrap: wrap; }
   .operator-material-controls .work-button { width: 100%; margin-left: 0; }
   .operator-detail-grid { grid-template-columns: 1fr; }
+  .operator-case-controls { align-items: stretch; flex-wrap: wrap; }
+  .operator-case-controls label, .operator-case-controls select { width: 100%; max-width: none; }
+  .operator-case-controls .work-button { flex: 1; }
+  .manual-evidence-form { grid-template-columns: 1fr; }
+  .manual-evidence-form .evidence-wide { grid-column: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .page-tab, .work-page { transition-duration: .01ms; }

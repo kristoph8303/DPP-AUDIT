@@ -51,26 +51,18 @@ The demo uses synthetic data and `example.invalid`; it makes no live source-veri
 
 The 1.2.0 source gap must be closed before claiming that this package incorporates a verified three-way comparison. Passing the included tests would still not establish production readiness or source authenticity.
 
-## Customer intake UI preview
+## Local end-to-end test app (no Perplexity)
 
-The product handoff requirements are recorded in [the BackedClaims MVP specification](docs/BACKEDCLAIMS_MVP_SPEC.md).
+The local app connects the customer intake page, in-memory case queue, operator workbench, manual evidence assessments, and the deterministic engine. It does not import or call the Perplexity adapter.
 
-The UI prototype demonstrates the intended BackedClaims service flow: submit material, view a Preliminary Claim Map (also called the Quick Claims Sheet), then wait for the operator's human review and completed audit. The map does not promise the final audit's scope or a verified verdict. Claim colors identify subject type only; they do not grade the writing. See the [MVP handoff specification](docs/BACKEDCLAIMS_MVP_SPEC.md) for the claim taxonomy, evidence statuses, and review rules.
+Start it from the repository root:
 
-Open `ui/index.html` for the customer intake and Preliminary Claim Map preview. Open `ui/operator.html` for the operator workspace mockup with Topic Generator and Claim Extractor flip-pages. In PowerShell from the repository root, run either command separately:
-
-```powershell
-Start-Process .\ui\index.html
+```bash
+python -m dpp_audit.local_app
 ```
 
-```powershell
-Start-Process .\ui\operator.html
-```
+Then open `http://127.0.0.1:8000/` for intake and `http://127.0.0.1:8000/operator.html` for the operator workbench. Submit text in intake or create a case from the operator page; manually enter source details, passage, support, and rationale for a claim; then run DPP-AUDIT. The local reviewer ID is fixed by the backend and is never accepted from the browser.
 
-The previews have no server or external font dependency.
+The app binds only to localhost, holds cases in memory, and discards them when stopped. Customer sources and entered evidence are not fetched or authenticated; `APPROVED` only means the configured rule passed on the supplied records. This is a local integration harness, not a secured customer service or production workflow. Claim extraction is heuristic, and PDF/DOCX/ZIP extraction, source discovery, durable storage, email delivery, and public deployment are not implemented. See the [MVP handoff specification](docs/BACKEDCLAIMS_MVP_SPEC.md) for the intended product boundaries.
 
-These are local, front-end prototypes. They do not upload or store customer material, check sources, extract PDF, DOCX, or ZIP content, create a human-review queue, or send a completed audit. The customer preview can read pasted text and TXT, MD, or CSV files; its sample scanner uses simple text patterns and can miss or misclassify claims. It labels findings “Not assessed” because it performs no source search. The operator Topic Generator produces template prompts only, and the Claim Extractor is not connected to source search or review storage. Neither page is secured for public deployment.
-
-## Optional Perplexity use
-
-Only when you choose to make a live request, set `PERPLEXITY_API_KEY` in your private environment. Never place the key in source code, fixtures, or Git. A live request sends the search query to the provider and may incur charges.
+The topic generator remains a prompt template only. The claim colors indicate subject type, not truth or writing quality. On Windows, start the same local app with `py -3.12 -m dpp_audit.local_app`.

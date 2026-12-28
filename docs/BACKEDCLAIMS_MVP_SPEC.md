@@ -81,4 +81,6 @@ Credit rewards for customer-submitted sources, customer accounts, and self-servi
 
 ## Current repository prototype boundary
 
-The checked-in UI is a local front-end concept only. It does not receive customer submissions, extract PDF/DOCX/ZIP contents, run live source search, assign evidence statuses, create a review queue, save operator decisions, or email reports. Its pattern-based claim markers are demonstrations and can miss or misclassify claims. These gaps must be implemented and reviewed before using real customer material.
+The checked-in local test app connects text intake, an in-memory case queue, heuristic claim extraction, manual evidence/assessment entry, and the deterministic DPP-AUDIT engine without calling Perplexity. Its local reviewer identity is fixed by the backend for exercising the engine; it does not authenticate a real operator. Cases disappear when the process stops, and the app is not secured for public deployment.
+
+The test app does not extract PDF/DOCX/ZIP contents, search or authenticate sources, send reports, or provide durable storage. Candidate extraction can miss or misclassify claims, and manually entered evidence is not independently verified. Do not use the test app to handle real customer material or present an engine result as a truth guarantee.

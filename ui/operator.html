@@ -18,7 +18,7 @@
   <main class="operator-main">
     <section class="operator-intro">
       <div><p class="operator-eyebrow">Your review desk</p><h1>One claim at a time.<br><em>Keep the whole story in view.</em></h1></div>
-      <p>Use the page tabs to set a topic or review extracted claim candidates. Source lookup, saving, and customer delivery are not connected in this local preview.</p>
+      <p>Load a local intake case, enter a manual evidence assessment, and run the deterministic engine. No source provider is called.</p>
     </section>
 
     <nav class="page-flips" aria-label="Operator work pages">
@@ -51,22 +51,34 @@
 
       <section id="claimsPage" class="work-page claims-page" aria-labelledby="claimsHeading" hidden>
         <div class="work-page-heading">
-          <div><p class="operator-eyebrow">Page 2 · Claim review</p><h2 id="claimsHeading">Claim Extractor</h2><p>Load text, extract possible factual statements, and work through the numbered list.</p></div>
+          <div><p class="operator-eyebrow">Page 2 · Claim review</p><h2 id="claimsHeading">Claim Extractor</h2><p>Load a local test case, record manual evidence, and run the rule-based evaluation.</p></div>
           <span class="page-stamp">02 / 02</span>
         </div>
 
         <div id="operatorDropZone" class="operator-material-bar">
+          <div class="operator-case-controls">
+            <label for="caseSelect">Local test case</label>
+            <select id="caseSelect"><option value="">No cases yet</option></select>
+            <button id="refreshCases" class="operator-quiet-button" type="button">Refresh cases</button>
+            <button id="runAudit" class="work-button" type="button">Run DPP-AUDIT</button>
+          </div>
+          <p id="runStatus" class="operator-run-status" role="status">Results are rules-based and do not authenticate sources or establish truth.</p>
+          <pre id="runReport" class="operator-run-report" hidden></pre>
           <label for="operatorSource">Material text</label>
           <div class="operator-material-controls">
             <label class="operator-file-button" for="operatorFile">Browse text file</label>
             <input id="operatorFile" class="visually-hidden" type="file" accept=".txt,.md,.csv,text/plain,text/markdown,text/csv">
             <span id="operatorFileName" class="operator-file-name">Drop here or browse · TXT, MD, CSV</span>
             <button id="loadExample" class="operator-quiet-button" type="button">Load Eiffel example</button>
-            <button id="extractClaims" class="work-button" type="button">Extract claims <span aria-hidden="true">→</span></button>
+            <button id="extractClaims" class="work-button" type="button">Create local case <span aria-hidden="true">→</span></button>
           </div>
           <textarea id="operatorSource" rows="4" placeholder="Paste material or enter one claim…"></textarea>
-          <p class="operator-caveat">This local prototype uses simple text patterns; candidates are not verified claims.</p>
+          <p class="operator-caveat">Submitting creates an in-memory local case. Candidate extraction is heuristic. Source records and support assessments are entered manually; they are not independently verified.</p>
         </div>
+        <aside id="submittedSourcesPanel" class="submitted-sources-panel" hidden>
+          <strong>Customer-supplied source leads · unverified</strong>
+          <p id="submittedSourcesText"></p>
+        </aside>
 
         <div class="operator-work-grid">
           <section class="operator-document" aria-labelledby="originalHeading">

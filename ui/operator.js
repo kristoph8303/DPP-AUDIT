@@ -12,6 +12,12 @@
   const progress = document.getElementById("reviewProgress");
   const pageBook = document.getElementById("pageBook");
   const dropZone = document.getElementById("operatorDropZone");
+  const caseSelect = document.getElementById("caseSelect");
+  const runStatus = document.getElementById("runStatus");
+  const runReport = document.getElementById("runReport");
+  const submittedSourcesPanel = document.getElementById("submittedSourcesPanel");
+  const submittedSourcesText = document.getElementById("submittedSourcesText");
+  let currentCase = null;
   let extracted = [];
   let activeClaimId = null;
 
@@ -34,65 +40,32 @@
     });
   }
 
-  function classify(text) {
-    const value = text.toLowerCase();
-    if (/[$€£]\s?\d|\b(revenue|profit|cost|price|valuation|budget|salary|worth|economic|inflation|gdp)\b/.test(value)) return "Financial / Economic";
-    if (/\b(percent|percentage|rate|average|increased by|decreased by|grew by|fell by)\b|%|\b\d+(?:\.\d+)?\s?(?:million|billion|thousand)\b/.test(value)) return "Statistical";
-    if (/\b(treats?|treatment|patients?|health|medical|disease|risk|mortality|clinical|medicine|symptom|diagnosis)\b/.test(value)) return "Health / Medical";
-    if (/\b(law|legal|regulation|regulated|compliance|statute|requirement|court|rights)\b/.test(value)) return "Legal / Regulatory";
-    if (/\b(software|hardware|specification|processor|algorithm|protocol|technology|technical|study|research|experiment|scientists?|scientific|measured|observed|sample size)\b/.test(value)) return "Scientific / Technical";
-    if (/\b(product|device|model|performance|battery|speed|durability|efficiency|faster|slower|larger|smaller|higher|lower|cheaper|compared with|compared to)\b/.test(value)) return "Product / Performance";
-    if (/\b(said|stated|reported|according to|announced|wrote|testified|quote|quoted|quotation)\b/.test(value)) return "Attribution / Quotation";
-    if (/\b(19\d{2}|20\d{2}|18\d{2}|in \d{3,4}|on (?:january|february|march|april|may|june|july|august|september|october|november|december))\b/.test(value)) return "Historical";
-    if (/\b\d+(?:\.\d+)?\b/.test(value)) return "Statistical";
-    if (/\b(is|are|was|were|has|have|had|will|causes?|caused|leads? to|resulted in|contributes? to|because of|located|contains?|includes?)\b/i.test(value)) return "General Factual";
-    return "Other Verifiable";
+  async function api(path, options) {
+    const response = await fetch(path, options);
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Local DPP-AUDIT request failed.");
+    return result;
   }
 
-  function seemsFactual(text) {
-    return /\b(is|are|was|were|has|have|had|will|causes?|caused|increased|decreased|grew|fell|opened|completed|founded|invented|created|reported|measured|costs?|worth|first|largest|smallest|most|least)\b|\b\d{2,4}\b|%|[$€£]/i.test(text);
+  function showError(error) {
+    runStatus.textContent = error.name === "TypeError"
+      ? "Could not reach the local app. Start it with python -m dpp_audit.local_app."
+      : (error.message || "Local DPP-AUDIT request failed.");
+    runStatus.classList.add("is-error");
   }
 
   function typeClass(claim) {
     return "type-" + (classNames[claim.type] || "other");
   }
 
-  function extractCandidates(text) {
-    const found = [];
-    let offset = 0;
-    text.split("\n").forEach(function (line) {
-      const expression = /[^.!?]+(?:[.!?]+|$)/g;
-      let match;
-      while ((match = expression.exec(line)) !== null) {
-        const raw = match[0];
-        const leading = raw.search(/\S/);
-        if (leading < 0) continue;
-        const claimText = raw.trim();
-        const start = offset + match.index + leading;
-        if (claimText.split(/\s+/).length >= 5 && seemsFactual(claimText)) {
-          found.push({
-            id: "BC-" + String(found.length + 1).padStart(4, "0"),
-            text: claimText,
-            start: start,
-            end: start + claimText.length,
-            type: classify(claimText),
-            reviewed: false
-          });
-        }
-      }
-      offset += line.length + 1;
-    });
-    return found;
-  }
-
   function renderOriginal(text) {
     operatorCopy.innerHTML = "";
     if (!text) {
-      operatorCopy.innerHTML = '<p class="empty-state">Load or paste material, then choose Extract claims.</p>';
+      operatorCopy.innerHTML = '<p class="empty-state">Load or paste material, then choose Create local case.</p>';
       return;
     }
     let cursor = 0;
-    extracted.forEach(function (claim) {
+    extracted.forEach(function (claim, index) {
       operatorCopy.appendChild(document.createTextNode(text.slice(cursor, claim.start)));
       const span = document.createElement("span");
       span.className = "claim-mark " + typeClass(claim) + (activeClaimId === claim.id ? " is-selected" : "");
@@ -100,9 +73,9 @@
       const flag = document.createElement("button");
       flag.type = "button";
       flag.className = "inline-flag";
-      flag.textContent = String(foundIndex(claim) + 1);
+      flag.textContent = String(index + 1);
       flag.dataset.claimId = claim.id;
-      flag.setAttribute("aria-label", "Open claim " + String(foundIndex(claim) + 1));
+      flag.setAttribute("aria-label", "Open claim " + String(index + 1));
       flag.setAttribute("aria-pressed", activeClaimId === claim.id ? "true" : "false");
       span.appendChild(flag);
       operatorCopy.appendChild(span);
@@ -111,8 +84,9 @@
     operatorCopy.appendChild(document.createTextNode(text.slice(cursor)));
   }
 
-  function foundIndex(claim) {
-    return extracted.findIndex(function (item) { return item.id === claim.id; });
+  function updateProgress() {
+    const checked = extracted.filter(function (claim) { return claim.reviewed; }).length;
+    progress.textContent = checked + " / " + extracted.length + " checked";
   }
 
   function renderList() {
@@ -128,7 +102,7 @@
       row.className = "operator-claim-row " + typeClass(claim) + (claim.reviewed ? " is-reviewed" : "") + (activeClaimId === claim.id ? " is-selected" : "");
       row.innerHTML =
         '<span class="operator-claim-number">' + String(index + 1).padStart(2, "0") + '</span>' +
-        '<button class="operator-claim-open" type="button" data-claim-id="' + escapeHtml(claim.id) + '" aria-pressed="false">' +
+        '<button class="operator-claim-open" type="button" data-claim-id="' + escapeHtml(claim.id) + '" aria-pressed="' + (activeClaimId === claim.id ? "true" : "false") + '">' +
         '<span class="operator-claim-copy">' + escapeHtml(claim.text) +
         '<span class="operator-claim-type">' + escapeHtml(claim.type) + '</span></span></button>' +
         '<label aria-label="Mark claim ' + String(index + 1) + ' reviewed"><input class="operator-check" type="checkbox" data-review-id="' + escapeHtml(claim.id) + '"' + (claim.reviewed ? " checked" : "") + '></label>';
@@ -138,21 +112,43 @@
     updateProgress();
   }
 
-  function updateProgress() {
-    const done = extracted.filter(function (claim) { return claim.reviewed; }).length;
-    progress.textContent = done + " / " + extracted.length + " checked";
+  function foundIndex(claim) {
+    return extracted.findIndex(function (item) { return item.id === claim.id; });
   }
 
   function renderDetail(claim) {
     activeClaimId = claim.id;
+    const linkedEvidence = currentCase.evidence.filter(function (item) {
+      return item.record.claim_id === claim.id;
+    });
+    const ruleResult = currentCase.run && currentCase.run.record.rule_results.find(function (item) {
+      return item.requirement_id === "REQ-" + claim.id;
+    });
+    const evidenceHtml = linkedEvidence.length
+      ? linkedEvidence.map(function (item) {
+        return '<article class="local-evidence-card"><strong>' + escapeHtml(item.record.source_name) + '</strong>' +
+          '<span>' + escapeHtml(item.assessment.support) + ' · quality ' + escapeHtml(item.record.quality_score) + '</span>' +
+          '<p>' + escapeHtml(item.record.passage_or_location) + '</p><small>' + escapeHtml(item.record.source_reference) + '</small></article>';
+      }).join("")
+      : '<p class="operator-evidence-empty">No manual evidence has been entered for this claim.</p>';
     operatorDetail.innerHTML =
       '<div class="operator-detail-heading"><div><span class="operator-detail-id">' + escapeHtml(claim.id) + ' · ' + escapeHtml(claim.type) +
-      '</span><h4>Claim ' + String(foundIndex(claim) + 1).padStart(2, "0") + '</h4></div><span class="neutral-status">Not assessed</span></div>' +
+      '</span><h4>Claim ' + String(foundIndex(claim) + 1).padStart(2, "0") + '</h4></div><span class="neutral-status">Not independently verified</span></div>' +
       '<div class="operator-detail-grid">' +
       '<div class="operator-detail-block"><h5>What</h5><p>“' + escapeHtml(claim.text) + '”</p></div>' +
-      '<div class="operator-detail-block"><h5>Why</h5><p>The local scan identified a possible factual statement. No source has been searched or checked.</p></div>' +
-      '<div class="operator-detail-block"><h5>Evidence</h5><p>None in this prototype. Add the exact source passage during a real review.</p></div>' +
-      '<div class="operator-detail-block"><h5>Suggested correction</h5><p>No factual correction is suggested before checking evidence. After the sources are assessed, revise only wording that they do not support, and explain the change.</p></div></div>';
+      '<div class="operator-detail-block"><h5>Evaluation</h5><p>' + escapeHtml(ruleResult ? ruleResult.status + ": " + ruleResult.reason : "Not run") + '</p></div></div>' +
+      '<div class="local-evidence-list"><h5>Manually entered evidence · not fetched or authenticated</h5>' + evidenceHtml + '</div>' +
+      '<form id="manualEvidenceForm" class="manual-evidence-form" data-claim-id="' + escapeHtml(claim.id) + '">' +
+      '<h5>Add manual source assessment</h5>' +
+      '<label>Source name<input name="source_name" required maxlength="200"></label>' +
+      '<label>Source type<input name="source_type" required maxlength="100" value="official"></label>' +
+      '<label>Source reference<input name="source_reference" required maxlength="1000" placeholder="URL or document identifier"></label>' +
+      '<label>Retrieved date<input name="retrieved_date" type="date" required value="' + new Date().toISOString().slice(0, 10) + '"></label>' +
+      '<label>Quality score (0–100)<input name="quality_score" type="number" min="0" max="100" value="70" required></label>' +
+      '<label>Support assessment<select name="support"><option value="direct">Direct</option><option value="partial">Partial</option><option value="unsupported">Unsupported</option><option value="contradicted">Contradicted</option><option value="outdated">Outdated</option><option value="unclear">Unclear</option><option value="expert_review">Expert review</option></select></label>' +
+      '<label class="evidence-wide">Exact passage or location<textarea name="passage_or_location" rows="3" required maxlength="5000"></textarea></label>' +
+      '<label class="evidence-wide">Assessment rationale<input name="rationale" required maxlength="2000"></label>' +
+      '<button class="work-button evidence-wide" type="submit">Save manual assessment</button></form>';
     operatorDetail.hidden = false;
     document.querySelectorAll(".operator-claim-row").forEach(function (row) {
       row.classList.toggle("is-selected", row.querySelector("[data-claim-id]")?.dataset.claimId === claim.id);
@@ -165,11 +161,66 @@
     });
   }
 
+  function renderCase(testCase) {
+    currentCase = testCase;
+    extracted = testCase.claims;
+    activeClaimId = null;
+    source.value = testCase.source_text;
+    submittedSourcesText.textContent = testCase.submitted_sources;
+    submittedSourcesPanel.hidden = !testCase.submitted_sources.trim();
+    renderOriginal(testCase.source_text);
+    renderList();
+    operatorDetail.hidden = true;
+    if (testCase.run) {
+      const run = testCase.run.record;
+      runStatus.textContent = "Run: " + run.overall_status.toUpperCase() + " · rules-based only; no source authentication or truth guarantee.";
+      runReport.textContent = testCase.run.report;
+      runReport.hidden = false;
+    } else {
+      runStatus.textContent = "Case loaded. Add manual source assessments, then run DPP-AUDIT.";
+      runReport.textContent = "";
+      runReport.hidden = true;
+    }
+    runStatus.classList.remove("is-error");
+  }
+
+  async function loadCase(caseId) {
+    if (!caseId) return;
+    try {
+      renderCase(await api("/api/audits/" + encodeURIComponent(caseId)));
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  async function refreshCases(selectedId) {
+    try {
+      const result = await api("/api/audits");
+      caseSelect.innerHTML = "";
+      if (!result.audits.length) {
+        caseSelect.add(new Option("No cases yet", ""));
+        currentCase = null;
+        extracted = [];
+        renderOriginal("");
+        renderList();
+        return;
+      }
+      result.audits.forEach(function (item) {
+        const label = item.id + " · " + item.claim_count + " claims · " + new Date(item.created_at).toLocaleString();
+        caseSelect.add(new Option(label, item.id));
+      });
+      const id = selectedId || caseSelect.value || result.audits[0].id;
+      caseSelect.value = id;
+      await loadCase(id);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
   function showPage(pageId) {
     const current = document.querySelector(".work-page:not([hidden])");
     const next = document.getElementById(pageId);
-    if (!current || !next || current === next) return;
-    if (pageBook.classList.contains("is-turning")) return;
+    if (!current || !next || current === next || pageBook.classList.contains("is-turning")) return;
     pageBook.classList.add("is-turning");
     window.setTimeout(function () {
       current.hidden = true;
@@ -211,18 +262,22 @@
     fileName.textContent = "Eiffel Tower sample text";
   });
 
-  fileInput.addEventListener("change", function () {
-    const file = fileInput.files && fileInput.files[0];
-    if (!file) return;
+  function readFile(file) {
     fileName.textContent = file.name;
     if (!/\.(txt|md|csv)$/i.test(file.name)) {
       source.value = "";
-      fileName.textContent = file.name + " — prototype reads TXT, MD, CSV only";
+      fileName.textContent = file.name + " — local test app reads TXT, MD, CSV only";
       return;
     }
     const reader = new FileReader();
     reader.onload = function () { source.value = String(reader.result || ""); };
+    reader.onerror = function () { showError(new Error("Could not read the selected text file.")); };
     reader.readAsText(file);
+  }
+
+  fileInput.addEventListener("change", function () {
+    const file = fileInput.files && fileInput.files[0];
+    if (file) readFile(file);
   });
 
   ["dragenter", "dragover"].forEach(function (eventName) {
@@ -239,40 +294,95 @@
   });
   dropZone.addEventListener("drop", function (event) {
     const file = event.dataTransfer.files && event.dataTransfer.files[0];
-    if (!file) return;
-    fileName.textContent = file.name;
-    if (!/\.(txt|md|csv)$/i.test(file.name)) {
-      source.value = "";
-      fileName.textContent = file.name + " — prototype reads TXT, MD, CSV only";
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = function () { source.value = String(reader.result || ""); };
-    reader.readAsText(file);
+    if (file) readFile(file);
   });
 
-  document.getElementById("extractClaims").addEventListener("click", function () {
-    extracted = extractCandidates(source.value);
-    activeClaimId = null;
-    renderOriginal(source.value);
-    renderList();
-    operatorDetail.hidden = true;
+  document.getElementById("extractClaims").addEventListener("click", async function () {
+    if (!source.value.trim()) {
+      showError(new Error("Enter or load text before creating a local case."));
+      return;
+    }
+    try {
+      const testCase = await api("/api/audits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source_text: source.value })
+      });
+      await refreshCases(testCase.id);
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  document.getElementById("refreshCases").addEventListener("click", function () {
+    refreshCases(caseSelect.value);
+  });
+  caseSelect.addEventListener("change", function () { loadCase(caseSelect.value); });
+
+  document.getElementById("runAudit").addEventListener("click", async function () {
+    if (!currentCase) {
+      showError(new Error("Select or create a local test case first."));
+      return;
+    }
+    try {
+      renderCase(await api("/api/audits/" + encodeURIComponent(currentCase.id) + "/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      }));
+    } catch (error) {
+      showError(error);
+    }
   });
 
   document.addEventListener("click", function (event) {
-    const target = event.target.closest("[data-claim-id]");
-    if (!target || target.matches("[data-review-id]")) return;
+    const target = event.target.closest("button[data-claim-id]");
+    if (!target || !currentCase) return;
     const claim = extracted.find(function (item) { return item.id === target.dataset.claimId; });
-    if (claim) renderDetail(claim);
+    if (claim) {
+      renderDetail(claim);
+      renderOriginal(currentCase.source_text);
+    }
   });
 
-  document.addEventListener("change", function (event) {
+  document.addEventListener("change", async function (event) {
     const checkbox = event.target.closest("[data-review-id]");
-    if (!checkbox) return;
-    const claim = extracted.find(function (item) { return item.id === checkbox.dataset.reviewId; });
-    if (!claim) return;
-    claim.reviewed = checkbox.checked;
-    checkbox.closest(".operator-claim-row").classList.toggle("is-reviewed", claim.reviewed);
-    updateProgress();
+    if (!checkbox || !currentCase) return;
+    try {
+      const claimId = checkbox.dataset.reviewId;
+      const result = await api("/api/audits/" + encodeURIComponent(currentCase.id) +
+        "/claims/" + encodeURIComponent(claimId) + "/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviewed: checkbox.checked })
+      });
+      renderCase(result);
+    } catch (error) {
+      checkbox.checked = !checkbox.checked;
+      showError(error);
+    }
   });
+
+  document.addEventListener("submit", async function (event) {
+    const form = event.target.closest("#manualEvidenceForm");
+    if (!form || !currentCase) return;
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    data.claim_id = form.dataset.claimId;
+    data.quality_score = Number(data.quality_score);
+    try {
+      const updated = await api("/api/audits/" + encodeURIComponent(currentCase.id) + "/evidence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      renderCase(updated);
+      const claim = extracted.find(function (item) { return item.id === data.claim_id; });
+      if (claim) renderDetail(claim);
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  refreshCases();
 })();

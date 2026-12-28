@@ -14,14 +14,14 @@
       <span class="brand-mark" aria-hidden="true">bc</span>
       <span class="brand-name">backed<span>claims</span></span>
     </a>
-    <div class="header-note"><span class="status-dot"></span> Backed Claims review service <span class="prototype-tag">pilot preview</span></div>
+    <div class="header-note"><span class="status-dot"></span> Local DPP-AUDIT test mode <span class="prototype-tag">no provider</span></div>
   </header>
 
   <main>
     <section class="hero" aria-labelledby="hero-title">
-      <p class="eyebrow">A careful review, run by Kris</p>
+      <p class="eyebrow">Local deterministic test flow</p>
       <h1 id="hero-title">Send your material.<br><em>Get a clearer picture.</em></h1>
-      <p class="hero-copy">Send the material you want reviewed. BackedClaims prepares a preliminary map of possible factual claims; Kris reviews the evidence before sending your completed audit.</p>
+      <p class="hero-copy">Create a local test case from text. The operator can add manual source assessments and run DPP-AUDIT without an external source-search provider.</p>
     </section>
 
     <section class="steps" aria-label="What happens">
@@ -29,7 +29,7 @@
       <span class="step-line" aria-hidden="true"></span>
       <div class="step"><span class="step-number">02</span><span>Get a Preliminary Claim Map</span></div>
       <span class="step-line" aria-hidden="true"></span>
-      <div class="step"><span class="step-number">03</span><span>Kris reviews and sends the full audit</span></div>
+      <div class="step"><span class="step-number">03</span><span>Operator adds evidence and runs the rules</span></div>
     </section>
 
     <section id="intake" class="intake-card" aria-labelledby="intake-title">
@@ -38,7 +38,7 @@
           <p class="eyebrow">Customer material intake</p>
           <h2 id="intake-title">Send material for review</h2>
         </div>
-        <span class="read-time">Private preview</span>
+        <span class="read-time">Local only · in memory</span>
       </div>
       <label class="field-label" for="sourceText">Paste content or enter one claim</label>
       <textarea id="sourceText" rows="6" placeholder="Paste a draft, report, email, or a single claim…"></textarea>
@@ -51,16 +51,13 @@
       <p id="fileMessage" class="file-message" role="status"></p>
       <label class="field-label source-supplement-label" for="customerSources">Sources you want considered (optional)</label>
       <textarea id="customerSources" class="source-supplement" rows="3" placeholder="Paste source links or passages you think may help…"></textarea>
-      <p class="email-note">The live service will associate these sources with this audit. This local demo does not check or save them.</p>
-      <label class="field-label email-label" for="deliveryEmail">Email for completed audit delivery</label>
-      <input id="deliveryEmail" class="email-input" type="email" autocomplete="email" placeholder="you@example.com">
-      <p class="email-note">The live service uses this to deliver the completed audit. This local demo does not send or save it.</p>
+      <p class="email-note">Sources are kept only in local memory and shown to the operator as unverified leads. They are not opened or assessed automatically.</p>
       <div class="form-bottom">
-        <p class="privacy-note"><span class="lock-icon" aria-hidden="true">◇</span> This prototype does not send or store your material. In the live service, Kris runs the review.</p>
-        <button id="previewButton" class="primary-button" type="button">Preview the claim map <span aria-hidden="true">→</span></button>
+        <p class="privacy-note"><span class="lock-icon" aria-hidden="true">◇</span> Text stays in this local process and is discarded when it stops. Nothing is sent to Perplexity.</p>
+        <button id="previewButton" class="primary-button" type="button">Create local test case <span aria-hidden="true">→</span></button>
       </div>
       <p id="inputError" class="input-error" role="alert" hidden>Please add some text before continuing.</p>
-      <p class="prototype-note">Local UI prototype only: text and CSV can be previewed with simple patterns. PDF, DOCX, and ZIP are shown as intake types but are not extracted or sent anywhere yet.</p>
+      <p class="prototype-note">Text and CSV are processed by the local app using heuristic patterns. PDF, DOCX, and ZIP are not extracted.</p>
     </section>
 
     <section id="preview" class="preview-section" aria-labelledby="preview-title" hidden>
@@ -69,19 +66,20 @@
         <div class="ready-copy">
           <p class="eyebrow">Preliminary Claim Map · Quick Claims Sheet</p>
           <h2 id="preview-title">Your preliminary claim scan is complete.</h2>
-          <p>We've identified statements that may benefit from additional verification. Your findings will now undergo human review before your completed BackedClaims audit is returned.</p>
+          <p>Possible claim candidates were extracted locally. Select a case in the operator workbench to enter manual evidence and run the deterministic rules.</p>
         </div>
         <span class="preliminary-pill">Preliminary</span>
       </div>
+      <p class="local-case-note">Local test case <strong id="localCaseId"></strong> · <a href="operator.html">Open the operator workbench</a></p>
 
       <div class="review-state">
         <div class="review-symbol" aria-hidden="true">↗</div>
         <div>
           <p class="review-label">Next step</p>
-          <p class="review-title">Awaiting human review</p>
-          <p class="review-description">In the intended service, Kris runs the audit and checks every flagged claim before sending the full report. This screen is a local demonstration; it does not create a real case.</p>
+          <p class="review-title">Ready for operator review</p>
+          <p class="review-description">This case is held in local memory only. Add manual source records in the operator workbench; they are not automatically discovered or authenticated.</p>
         </div>
-        <p class="review-reassurance">Kris controls review timing.</p>
+        <p class="review-reassurance">No email is sent.</p>
       </div>
 
       <div class="preview-toolbar">
@@ -119,12 +117,12 @@
       <section id="claimDetail" class="claim-detail" aria-live="polite" aria-labelledby="detailTitle" hidden></section>
 
       <div class="preview-actions">
-        <p>This preview is informational. Kris reviews claims and evidence before sending the full audit.</p>
+        <p>This local preview is informational. Manually entered evidence is not checked against the source.</p>
         <button id="printPreview" class="secondary-button" type="button">Print / save this preview</button>
       </div>
 
       <p class="closing-note"><span class="closing-mark" aria-hidden="true">✳</span> You keep writing the things you want people to read. We’ll help check that the details hold up.</p>
-      <p class="demo-disclaimer">This local prototype has not sent or stored your material, checked sources, or created a real review case.</p>
+      <p class="demo-disclaimer">Test mode only: no external source search, source authentication, email delivery, or durable storage. The rules-based result is not a truth guarantee.</p>
     </section>
 
     <footer class="site-footer"><span>BACKED CLAIMS</span><span>Clear writing. Careful evidence.</span></footer>
