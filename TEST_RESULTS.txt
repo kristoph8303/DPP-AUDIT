@@ -31,3 +31,11 @@ entry, deterministic evaluation, provider health reporting ("none"), and
 download of the generated PDF. Report download before a run correctly returned
 HTTP 409. This confirms the local workflow only; it does not verify sources,
 establish production readiness, or exercise the live Perplexity provider.
+
+GitHub Actions verification:
+  Date: 2026-12-28
+  Commit: 45183281ed98759bd8ec4a19b88434595c9c9f96
+  Workflow: tests
+  Run: https://github.com/kristoph8303/DPP-AUDIT/actions/runs/52195846248
+  Result: PASS
+  Rerun duration: 21 seconds
