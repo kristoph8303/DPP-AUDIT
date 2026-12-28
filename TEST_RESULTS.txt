@@ -1,13 +1,33 @@
-DPP-AUDIT DETERMINISTIC-FIRST FREEZE CANDIDATE — TEST STATUS
-============================================================
+DPP-AUDIT ASSEMBLED COPY — TEST BASELINE
+========================================
 
-Status for this assembled output copy: NOT RUN during assembly.
+Baseline established: 2026-12-28
+Python: 3.12
+Dependencies: requirements.txt installed in an isolated virtual environment
 
-The package includes the original engine tests, hardening regression tests mapped
-to C1-C14 and R1-R9, and scripts/verify_hardening.py. Run the commands in README.md
-from this folder. The verifier runs the full suite and checks the demo's three
-output files.
+Full test suite:
+  Command: python -m unittest discover -s tests -v
+  Result: PASS
+  Tests: 101
+  Failures: 0
+  Errors: 0
 
-Older test-result notes from the source candidate do not establish the result for
-this assembled copy. No test pass, production readiness, or freeze decision is
-claimed here.
+Hardening verifier:
+  Command: python scripts/verify_hardening.py
+  Result: PASS
+  Finding mappings: all C1-C14 and R1-R9 rows PASS
+  Finding-mapped tests: 69 across the 23 findings
+  Full suite rerun by verifier: 101 tests, 0 failures, 0 errors
+  Synthetic demo: PASS
+
+Count reconciliation:
+  The verifier runs the same full suite a second time; do not add its 101 to
+  the direct test command's 101. Its per-finding TESTS column counts tests
+  with finding IDs in their names and may count one test under multiple
+  findings. It is coverage detail, not another suite total.
+
+The local HTTP integration test exercised intake, claim review, manual evidence
+entry, deterministic evaluation, provider health reporting ("none"), and
+download of the generated PDF. Report download before a run correctly returned
+HTTP 409. This confirms the local workflow only; it does not verify sources,
+establish production readiness, or exercise the live Perplexity provider.

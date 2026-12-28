@@ -1,9 +1,8 @@
 # Changes in 1.1.0-candidate (response to the break-it review)
 
-This file records the candidate's intended changes and the upstream author's
-test mapping. It is not a claim that this copied package has been rerun in the
-current assembly. See `TEST_RESULTS.txt` for this copy's status and
-`docs/LIMITATIONS.md` for unresolved assurance gaps.
+This file maps the candidate's hardening changes to the upstream test coverage.
+The assembled copy's current test run is recorded in `TEST_RESULTS.txt`;
+`docs/LIMITATIONS.md` describes unresolved assurance gaps.
 
 Unchanged rules: statuses (APPROVED / REJECTED / REVIEW_REQUIRED / INDETERMINATE), strict traceability, AI
 assessments can never be accepted, an empty allowlist fails closed, mandatory-rule aggregation, retired/future

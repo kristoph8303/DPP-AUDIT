@@ -13,6 +13,7 @@
   const pageBook = document.getElementById("pageBook");
   const dropZone = document.getElementById("operatorDropZone");
   const caseSelect = document.getElementById("caseSelect");
+  const downloadReport = document.getElementById("downloadReport");
   const runStatus = document.getElementById("runStatus");
   const runReport = document.getElementById("runReport");
   const submittedSourcesPanel = document.getElementById("submittedSourcesPanel");
@@ -171,6 +172,10 @@
     renderOriginal(testCase.source_text);
     renderList();
     operatorDetail.hidden = true;
+    downloadReport.hidden = !testCase.run;
+    if (testCase.run) {
+      downloadReport.href = "/api/audits/" + encodeURIComponent(testCase.id) + "/report.pdf";
+    }
     if (testCase.run) {
       const run = testCase.run.record;
       runStatus.textContent = "Run: " + run.overall_status.toUpperCase() + " · rules-based only; no source authentication or truth guarantee.";

@@ -7,6 +7,7 @@ import json
 import re
 import secrets
 import threading
+import textwrap
 from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -92,6 +93,154 @@ def extract_claims(text: str) -> list[dict[str, Any]]:
             })
         offset += len(line) + 1
     return claims
+
+
+def claim_audit_report(case: dict[str, Any]) -> str:
+    """Render the complete intake, claim, evidence and deterministic-run record."""
+    run = case.get("run")
+    if run is None:
+        raise ValueError("run DPP-AUDIT before exporting the claim audit report")
+
+    record = run["record"]
+    rule_by_requirement = {result["requirement_id"]: result for result in record["rule_results"]}
+    reviewed_count = sum(1 for claim in case["claims"] if claim["reviewed"])
+    lines = [
+        "CLAIM AUDIT REPORT",
+        "==================",
+        f"Case ID: {case['id']}",
+        f"Case created: {case['created_at']}",
+        f"Report generated: {datetime.now(timezone.utc).isoformat()}",
+        f"Claims reviewed: {reviewed_count} of {len(case['claims'])}",
+        "Evaluation provider: none (deterministic local engine)",
+        "",
+        "RESULT SUMMARY",
+        "--------------",
+        f"Overall status: {record['overall_status'].upper()}",
+        "Interpretation: rules-based result on supplied records only; not a truth guarantee.",
+        "",
+        "CANDIDATE CLAIMS AND MANUAL EVIDENCE",
+        "------------------------------------",
+    ]
+    for index, claim in enumerate(case["claims"], start=1):
+        result = rule_by_requirement.get(f"REQ-{claim['id']}")
+        lines.extend([
+            "",
+            f"Claim {index}: {claim['id']}",
+            f"Text: {claim['text']}",
+            f"Type: {claim['type']}",
+            f"Reviewer checklist: {'checked' if claim['reviewed'] else 'not checked'}",
+            f"Rule evaluation: {result['status'].upper() if result else 'NOT RUN'}",
+            f"Evaluation detail: {result['reason'] if result else 'No matching rule result.'}",
+        ])
+        evidence = [
+            item for item in case["evidence"]
+            if item["record"]["claim_id"] == claim["id"]
+        ]
+        if not evidence:
+            lines.append("Manual evidence: none entered.")
+            continue
+        lines.append(f"Manual evidence records: {len(evidence)}")
+        for item in evidence:
+            source = item["record"]
+            assessment = item["assessment"]
+            lines.extend([
+                f"  Evidence ID: {source['evidence_id']}; assessment ID: {assessment['assessment_id']}",
+                f"  Source: {source['source_name']} ({source['source_type']})",
+                f"  Reference: {source['source_reference']}",
+                f"  Retrieved: {source['retrieved_date']}; quality: {source['quality_score']}/100",
+                f"  Access status: {source['access_status']}",
+                f"  Passage/location: {source['passage_or_location']}",
+                f"  Collected by: {source['collected_by'] or 'not recorded'}",
+                f"  Assessment: {assessment['support']} ({assessment['state']}; {assessment['origin']})",
+                f"  Assessor: {assessment['assessor_id']} at {assessment['assessed_at']}",
+                f"  Rationale: {assessment['rationale']}",
+            ])
+            if source["published_date"]:
+                lines.append(f"  Published: {source['published_date']}")
+
+    lines.extend(["", "CUSTOMER-SUPPLIED SOURCE LEADS", "------------------------------"])
+    lines.append(case["submitted_sources"] or "None supplied.")
+    lines.extend([
+        "",
+        "ORIGINAL INTAKE MATERIAL",
+        "------------------------",
+        case["source_text"],
+        "",
+        "DETERMINISTIC ENGINE REPORT",
+        "---------------------------",
+        run["report"].rstrip(),
+        "",
+        "LIMITATIONS",
+        "-----------",
+        "Candidate extraction is heuristic. Source leads and manually entered evidence",
+        "are not fetched, authenticated, or independently verified by this local app.",
+        "The report records structured rule evaluation and does not prove that passages",
+        "support claims or replace expert review. Cases exist only in memory and disappear",
+        "when the local app stops.",
+    ])
+    return "\n".join(lines) + "\n"
+
+
+def _pdf_string(value: str) -> bytes:
+    encoded = value.encode("cp1252", errors="replace")
+    return encoded.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+
+
+def _report_pdf(report: str) -> bytes:
+    """Create a small, dependency-free, paginated PDF for local report downloads."""
+    lines: list[str] = []
+    for paragraph in report.splitlines():
+        if not paragraph:
+            lines.append("")
+        else:
+            lines.extend(textwrap.wrap(
+                paragraph, width=96, break_long_words=True, break_on_hyphens=False,
+            ) or [""])
+    page_lines = [lines[index:index + 56] for index in range(0, len(lines), 56)] or [[]]
+    objects: dict[int, bytes] = {
+        1: b"<< /Type /Catalog /Pages 2 0 R >>",
+        3: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    }
+    page_ids = []
+    for page_number, content_lines in enumerate(page_lines, start=1):
+        page_id = 4 + (page_number - 1) * 2
+        content_id = page_id + 1
+        page_ids.append(page_id)
+        objects[page_id] = (
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {content_id} 0 R >>"
+        ).encode("ascii")
+        content = bytearray(b"BT /F1 9 Tf 54 756 Td 12 TL\n")
+        for line in content_lines:
+            content.extend(b"(" + _pdf_string(line) + b") Tj T*\n")
+        content.extend(
+            f"ET\nBT /F1 8 Tf 520 30 Td (Page {page_number} of {len(page_lines)}) Tj ET\n".encode("ascii")
+        )
+        objects[content_id] = (
+            f"<< /Length {len(content)} >>\nstream\n".encode("ascii")
+            + bytes(content)
+            + b"endstream"
+        )
+    kids = " ".join(f"{page_id} 0 R" for page_id in page_ids)
+    objects[2] = f"<< /Type /Pages /Kids [{kids}] /Count {len(page_ids)} >>".encode("ascii")
+
+    pdf = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = [0]
+    for object_id in range(1, max(objects) + 1):
+        offsets.append(len(pdf))
+        pdf.extend(f"{object_id} 0 obj\n".encode("ascii"))
+        pdf.extend(objects[object_id])
+        pdf.extend(b"\nendobj\n")
+    xref_offset = len(pdf)
+    pdf.extend(f"xref\n0 {len(offsets)}\n".encode("ascii"))
+    pdf.extend(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        pdf.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    pdf.extend(
+        f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\n"
+        f"startxref\n{xref_offset}\n%%EOF\n".encode("ascii")
+    )
+    return bytes(pdf)
 
 
 class LocalAuditService:
@@ -279,6 +428,9 @@ def _handler(service: LocalAuditService) -> type[BaseHTTPRequestHandler]:
                 self.end_headers()
             elif path == "/api/health":
                 self._send_json(200, {"ok": True, "provider": "none"})
+            elif path.startswith("/api/audits/") and path.endswith("/report.pdf"):
+                case_id = path.removeprefix("/api/audits/").removesuffix("/report.pdf").rstrip("/")
+                self._send_report_pdf(case_id)
             elif path == "/api/audits":
                 self._send_json(200, {"audits": service.list_cases()})
             elif path.startswith("/api/audits/"):
@@ -359,6 +511,26 @@ def _handler(service: LocalAuditService) -> type[BaseHTTPRequestHandler]:
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(body)
+
+        def _send_report_pdf(self, case_id: str) -> None:
+            try:
+                case = service.get_case(case_id)
+                pdf = _report_pdf(claim_audit_report(case))
+            except KeyError as exc:
+                self._send_json(404, {"error": str(exc)})
+                return
+            except ValueError as exc:
+                self._send_json(409, {"error": str(exc)})
+                return
+            filename = re.sub(r"[^A-Za-z0-9._-]", "_", case_id)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Disposition", f'attachment; filename="claim-audit-{filename}.pdf"')
+            self.send_header("Content-Length", str(len(pdf)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(pdf)
 
         def log_message(self, format: str, *args: Any) -> None:
             print(f"{self.address_string()} - {format % args}")
