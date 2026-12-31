@@ -95,7 +95,11 @@ def extract_claims(text: str) -> list[dict[str, Any]]:
     return claims
 
 
-def claim_audit_report(case: dict[str, Any]) -> str:
+def claim_audit_report(
+    case: dict[str, Any],
+    *,
+    storage_description: str = "Cases exist only in memory and disappear when the local app stops.",
+) -> str:
     """Render the complete intake, claim, evidence and deterministic-run record."""
     run = case.get("run")
     if run is None:
@@ -103,7 +107,10 @@ def claim_audit_report(case: dict[str, Any]) -> str:
 
     record = run["record"]
     rule_by_requirement = {result["requirement_id"]: result for result in record["rule_results"]}
-    reviewed_count = sum(1 for claim in case["claims"] if claim["reviewed"])
+    reviewed_count = sum(
+        1 for claim in case["claims"]
+        if claim.get("status") == "confirmed" or claim.get("reviewed", False)
+    )
     lines = [
         "CLAIM AUDIT REPORT",
         "==================",
@@ -128,7 +135,7 @@ def claim_audit_report(case: dict[str, Any]) -> str:
             f"Claim {index}: {claim['id']}",
             f"Text: {claim['text']}",
             f"Type: {claim['type']}",
-            f"Reviewer checklist: {'checked' if claim['reviewed'] else 'not checked'}",
+            f"Human claim review: {claim.get('status', 'confirmed' if claim.get('reviewed') else 'suggested')}",
             f"Rule evaluation: {result['status'].upper() if result else 'NOT RUN'}",
             f"Evaluation detail: {result['reason'] if result else 'No matching rule result.'}",
         ])
@@ -173,10 +180,10 @@ def claim_audit_report(case: dict[str, Any]) -> str:
         "LIMITATIONS",
         "-----------",
         "Candidate extraction is heuristic. Source leads and manually entered evidence",
-        "are not fetched, authenticated, or independently verified by this local app.",
+        "are not fetched, authenticated, or independently verified by this app.",
         "The report records structured rule evaluation and does not prove that passages",
         "support claims or replace expert review. Cases exist only in memory and disappear",
-        "when the local app stops.",
+        storage_description,
     ])
     return "\n".join(lines) + "\n"
 
@@ -328,15 +335,24 @@ class LocalAuditService:
             case["run"] = None
             return self._public_case(case)
 
-    def set_reviewed(self, case_id: str, claim_id: str, reviewed: bool) -> dict[str, Any]:
-        if not isinstance(reviewed, bool):
-            raise ValueError("reviewed must be a boolean")
+    def set_reviewed(self, case_id: str, claim_id: str, reviewed: bool | str) -> dict[str, Any]:
+        if isinstance(reviewed, str):
+            if reviewed not in {"confirmed", "excluded", "suggested"}:
+                raise ValueError("invalid claim status")
+            status = reviewed
+            is_reviewed = status == "confirmed"
+        elif isinstance(reviewed, bool):
+            status = "confirmed" if reviewed else "suggested"
+            is_reviewed = reviewed
+        else:
+            raise ValueError("reviewed must be a boolean or valid claim status")
         with self._lock:
             case = self._find_case(case_id)
             claim = next((item for item in case["claims"] if item["id"] == claim_id), None)
             if claim is None:
                 raise ValueError("claim_id does not belong to this case")
-            claim["reviewed"] = reviewed
+            claim["reviewed"] = is_reviewed
+            claim["status"] = status
             return self._public_case(case)
 
     def run_case(self, case_id: str) -> dict[str, Any]:
@@ -427,7 +443,7 @@ def _handler(service: LocalAuditService) -> type[BaseHTTPRequestHandler]:
                 self.send_header("Content-Length", "0")
                 self.end_headers()
             elif path == "/api/health":
-                self._send_json(200, {"ok": True, "provider": "none"})
+                self._send_json(200, {"ok": True, "provider": "none", "service": "local"})
             elif path.startswith("/api/audits/") and path.endswith("/report.pdf"):
                 case_id = path.removeprefix("/api/audits/").removesuffix("/report.pdf").rstrip("/")
                 self._send_report_pdf(case_id)
@@ -454,7 +470,12 @@ def _handler(service: LocalAuditService) -> type[BaseHTTPRequestHandler]:
                 elif "/claims/" in path and path.endswith("/review"):
                     case_id, claim_part = path.removeprefix("/api/audits/").split("/claims/", 1)
                     claim_id = claim_part.removesuffix("/review").rstrip("/")
-                    result = service.set_reviewed(case_id, claim_id, data.get("reviewed"))
+                    reviewed = data.get("reviewed")
+                    if "status" in data:
+                        if data["status"] not in {"confirmed", "excluded", "suggested"}:
+                            raise ValueError("invalid claim status")
+                        reviewed = data["status"]
+                    result = service.set_reviewed(case_id, claim_id, reviewed)
                 else:
                     self._send_json(404, {"error": "not found"})
                     return

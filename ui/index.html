@@ -14,20 +14,20 @@
       <span class="brand-mark" aria-hidden="true">bc</span>
       <span class="brand-name">backed<span>claims</span></span>
     </a>
-    <div class="header-note"><span class="status-dot"></span> Local DPP-AUDIT test mode <span class="prototype-tag">no provider</span></div>
+    <div class="header-note"><span class="status-dot"></span> Hosted review workflow <span class="prototype-tag">human review required</span></div>
   </header>
 
   <main>
     <section class="hero" aria-labelledby="hero-title">
-      <p class="eyebrow">Local deterministic test flow</p>
+      <p class="eyebrow">Human-reviewed evidence workflow</p>
       <h1 id="hero-title">Send your material.<br><em>Get a clearer picture.</em></h1>
-      <p class="hero-copy">Create a local test case from text. The operator can add manual source assessments and run DPP-AUDIT without an external source-search provider.</p>
+      <p class="hero-copy">Submit material for claim identification and human review. The deterministic DPP-AUDIT engine runs only after a reviewer confirms claims and assesses their evidence.</p>
     </section>
 
     <section class="steps" aria-label="What happens">
       <div class="step"><span class="step-number">01</span><span>Send material</span></div>
       <span class="step-line" aria-hidden="true"></span>
-      <div class="step"><span class="step-number">02</span><span>Get a Preliminary Claim Map</span></div>
+      <div class="step"><span class="step-number">02</span><span>Claims identified for human confirmation</span></div>
       <span class="step-line" aria-hidden="true"></span>
       <div class="step"><span class="step-number">03</span><span>Operator adds evidence and runs the rules</span></div>
     </section>
@@ -38,7 +38,7 @@
           <p class="eyebrow">Customer material intake</p>
           <h2 id="intake-title">Send material for review</h2>
         </div>
-        <span class="read-time">Local only · in memory</span>
+        <span class="read-time">Consent required · text intake</span>
       </div>
       <label class="field-label" for="sourceText">Paste content or enter one claim</label>
       <textarea id="sourceText" rows="6" placeholder="Paste a draft, report, email, or a single claim…"></textarea>
@@ -51,13 +51,17 @@
       <p id="fileMessage" class="file-message" role="status"></p>
       <label class="field-label source-supplement-label" for="customerSources">Sources you want considered (optional)</label>
       <textarea id="customerSources" class="source-supplement" rows="3" placeholder="Paste source links or passages you think may help…"></textarea>
-      <p class="email-note">Sources are kept only in local memory and shown to the operator as unverified leads. They are not opened or assessed automatically.</p>
+      <p class="email-note">Submitted sources are unverified leads. They are not opened or assessed automatically. No external research provider is currently connected.</p>
+      <label class="field-label" for="contactEmail">Email for case contact (optional)</label>
+      <input id="contactEmail" name="contact_email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
+      <label class="consent-option"><input id="consent" type="checkbox" required> I consent to DPP-AUDIT storing this material for claim and evidence review under the service's configured retention period.</label>
+      <label class="consent-option"><input id="externalProviderConsent" type="checkbox"> I separately consent to this material being sent to an external research provider if one is enabled for this service. This does not enable provider use today.</label>
       <div class="form-bottom">
-        <p class="privacy-note"><span class="lock-icon" aria-hidden="true">◇</span> Text stays in this local process and is discarded when it stops. Nothing is sent to Perplexity.</p>
-        <button id="previewButton" class="primary-button" type="button">Create local test case <span aria-hidden="true">→</span></button>
+        <p class="privacy-note"><span class="lock-icon" aria-hidden="true">◇</span> Submission is stored for operator review. Email is optional and is not used for automatic delivery.</p>
+        <button id="previewButton" class="primary-button" type="button">Submit for review <span aria-hidden="true">→</span></button>
       </div>
-      <p id="inputError" class="input-error" role="alert" hidden>Please add some text before continuing.</p>
-      <p class="prototype-note">Text and CSV are processed by the local app using heuristic patterns. PDF, DOCX, and ZIP are not extracted.</p>
+      <p id="inputError" class="input-error" role="alert" hidden>Please add some text and accept the required consent.</p>
+      <p class="prototype-note">Claim identification uses heuristic patterns. PDF, DOCX, and ZIP are not extracted by this service yet.</p>
     </section>
 
     <section id="preview" class="preview-section" aria-labelledby="preview-title" hidden>
@@ -70,7 +74,7 @@
         </div>
         <span class="preliminary-pill">Preliminary</span>
       </div>
-      <p class="local-case-note">Local test case <strong id="localCaseId"></strong> · <a href="operator.html">Open the operator workbench</a></p>
+      <p class="local-case-note">Case reference <strong id="localCaseId"></strong>. The operator workbench is access-controlled.</p>
 
       <div class="review-state">
         <div class="review-symbol" aria-hidden="true">↗</div>
@@ -122,7 +126,7 @@
       </div>
 
       <p class="closing-note"><span class="closing-mark" aria-hidden="true">✳</span> You keep writing the things you want people to read. We’ll help check that the details hold up.</p>
-      <p class="demo-disclaimer">Test mode only: no external source search, source authentication, email delivery, or durable storage. The rules-based result is not a truth guarantee.</p>
+      <p class="demo-disclaimer">No external source search, source authentication, or email delivery is enabled. The rules-based result is not a truth guarantee.</p>
     </section>
 
     <footer class="site-footer"><span>BACKED CLAIMS</span><span>Clear writing. Careful evidence.</span></footer>

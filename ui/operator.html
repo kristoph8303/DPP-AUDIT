@@ -12,7 +12,7 @@
 <body class="operator-body">
   <header class="operator-header">
     <a class="operator-brand" href="index.html"><span class="operator-mark">bc</span><span>BACKED CLAIMS <small>OPERATOR WORKBENCH</small></span></a>
-    <div class="operator-status"><span class="operator-dot"></span> Local prototype <span class="operator-only">Not protected for deployment</span></div>
+    <div class="operator-status"><span class="operator-dot"></span> Authenticated operator access <span class="operator-only">Human review required</span></div>
   </header>
 
   <main class="operator-main">
@@ -51,13 +51,13 @@
 
       <section id="claimsPage" class="work-page claims-page" aria-labelledby="claimsHeading" hidden>
         <div class="work-page-heading">
-          <div><p class="operator-eyebrow">Page 2 · Claim review</p><h2 id="claimsHeading">Claim Extractor</h2><p>Load a local test case, record manual evidence, and run the rule-based evaluation.</p></div>
+          <div><p class="operator-eyebrow">Page 2 · Claim review</p><h2 id="claimsHeading">Claim Extractor</h2><p>Confirm or exclude claims, record human-reviewed evidence, and run the deterministic assessment.</p></div>
           <span class="page-stamp">02 / 02</span>
         </div>
 
         <div id="operatorDropZone" class="operator-material-bar">
           <div class="operator-case-controls">
-            <label for="caseSelect">Local test case</label>
+            <label for="caseSelect">Review case</label>
             <select id="caseSelect"><option value="">No cases yet</option></select>
             <button id="refreshCases" class="operator-quiet-button" type="button">Refresh cases</button>
             <button id="runAudit" class="work-button" type="button">Run DPP-AUDIT</button>
@@ -74,7 +74,7 @@
             <button id="extractClaims" class="work-button" type="button">Create local case <span aria-hidden="true">→</span></button>
           </div>
           <textarea id="operatorSource" rows="4" placeholder="Paste material or enter one claim…"></textarea>
-          <p class="operator-caveat">Submitting creates an in-memory local case. Candidate extraction is heuristic. Source records and support assessments are entered manually; they are not independently verified.</p>
+          <p class="operator-caveat">Claim suggestions are heuristic. Source records and support assessments are entered manually; they are not independently verified.</p>
         </div>
         <aside id="submittedSourcesPanel" class="submitted-sources-panel" hidden>
           <strong>Customer-supplied source leads · unverified</strong>
