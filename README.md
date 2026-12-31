@@ -12,6 +12,47 @@
 
 `APPROVED` means only that the configured rules passed on the supplied records. It is not a guarantee that a claim is true or that a source is authentic.
 
+## Automated research and human evidence review
+
+The repository draft defines the following workflow:
+
+```text
+AUDIT MY DRAFT
+      |
+      v
+TEXT INGESTION
+      |
+      v
+CLAIM IDENTIFICATION
+      |
+      v
+HUMAN CLAIM CONFIRMATION
+      |
+      v
+SOURCE DISCOVERY
+      |
+      v
+EVIDENCE COLLECTION
+      |
+      v
+HUMAN EVIDENCE REVIEW
+      |
+      v
+DETERMINISTIC ASSESSMENT
+      |
+      v
+CLAIM AUDIT PDF
+```
+
+Human confirmation is the boundary between automated claim suggestions and the claims
+included in an audit. Source-discovery output is only a candidate source list: it must
+not enter the deterministic engine as evidence until a human reviewer inspects the source,
+records the relevant passage or location, and accepts the evidence assessment.
+
+This separation preserves DPP-AUDIT's deterministic engine. The engine evaluates
+structured evidence and assessment records; it does not browse the web, authenticate
+sources, establish truth, or replace expert review.
+
 ## Run it on Windows
 
 Open PowerShell in this folder and run:
@@ -63,6 +104,8 @@ python -m dpp_audit.local_app
 
 Then open `http://127.0.0.1:8000/` for intake and `http://127.0.0.1:8000/operator.html` for the operator workbench. Submit text in intake or create a case from the operator page; manually enter source details, passage, support, and rationale for a claim; then run DPP-AUDIT. After a run, use **Download Claim Audit Report (PDF)** to export the complete case intake, claim checklist, manual evidence assessments, rule results, and limitations. The local reviewer ID is fixed by the backend and is never accepted from the browser.
 
-The app binds only to localhost, holds cases in memory, and discards them when stopped. Customer sources and entered evidence are not fetched or authenticated; `APPROVED` only means the configured rule passed on the supplied records. The end-to-end integration test exercises intake, review, manual evidence, evaluation, and PDF download with the provider disabled. This is a local integration harness, not a secured customer service or production workflow. Claim extraction is heuristic, and PDF/DOCX/ZIP intake extraction, source discovery, durable storage, email delivery, and public deployment are not implemented. See the [MVP handoff specification](docs/BACKEDCLAIMS_MVP_SPEC.md) for the intended product boundaries.
+The app binds only to localhost, holds cases in memory, and discards them when stopped. Customer sources and entered evidence are not fetched or authenticated; `APPROVED` only means the configured rule passed on the supplied records. The end-to-end integration test exercises intake, claim review state, manual evidence entry and review, deterministic evaluation, and PDF download with the provider disabled.
+
+This is a local integration harness, not a secured customer service or production workflow. Claim extraction is heuristic and the workbench's fixed local reviewer identity is not real operator authentication. PDF/DOCX/ZIP intake extraction, automated source discovery, durable storage, report delivery, and public deployment are not implemented in this prototype. Source candidates and submitted leads must therefore remain outside the deterministic assessment until a real human review process has authenticated and examined them. See the [MVP handoff specification](docs/BACKEDCLAIMS_MVP_SPEC.md) for the intended product boundaries.
 
 The topic generator remains a prompt template only. The claim colors indicate subject type, not truth or writing quality. On Windows, start the same local app with `py -3.12 -m dpp_audit.local_app`.
