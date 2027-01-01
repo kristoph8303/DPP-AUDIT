@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from dpp_audit.auth import hash_password
 from dpp_audit import db
+from dpp_audit.perplexity_adapter import SourceCandidate
 from dpp_audit.web_app import create_app
 
 
@@ -157,6 +158,113 @@ class HostedWorkflowTests(unittest.TestCase):
             self.assertEqual(self.submit().status_code, 201)
             limited = self.submit()
         self.assertEqual(limited.status_code, 429)
+
+    def confirmed_case(self, *, external_provider_consent=True):
+        case = self.submit(
+            external_provider_consent=external_provider_consent
+        ).json()
+        claim = case["claims"][0]
+        response = self.client.post(
+            f"/api/audits/{case['id']}/claims/{claim['id']}/review",
+            json={"status": "confirmed"},
+            auth=self.operator,
+        )
+        self.assertEqual(response.status_code, 200)
+        return case["id"], claim
+
+    def test_source_search_requires_consent_confirmation_and_operator_auth(self):
+        case = self.submit(external_provider_consent=True).json()
+        claim = case["claims"][0]
+        case_id = case["id"]
+        path = f"/api/audits/{case_id}/claims/{claim['id']}/sources/search"
+        with patch.dict(os.environ, {"PERPLEXITY_API_KEY": "test-key"}):
+            self.assertEqual(self.client.post(path, json={}).status_code, 401)
+            response = self.client.post(path, json={}, auth=self.operator)
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("confirm", response.json()["error"].lower())
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            with patch.dict(os.environ, {
+                "DATABASE_PATH": os.path.join(temporary_directory, "no-consent.db"),
+                "PERPLEXITY_API_KEY": "test-key",
+            }):
+                with TestClient(create_app()) as no_consent_client:
+                    case = no_consent_client.post(
+                        "/api/audits",
+                        json={
+                            "source_text": SAMPLE,
+                            "consent": True,
+                            "external_provider_consent": False,
+                        },
+                    ).json()
+                    claim = case["claims"][0]
+                    review = no_consent_client.post(
+                        f"/api/audits/{case['id']}/claims/{claim['id']}/review",
+                        json={"status": "confirmed"},
+                        auth=self.operator,
+                    )
+                    self.assertEqual(review.status_code, 200)
+                    response = no_consent_client.post(
+                        f"/api/audits/{case['id']}/claims/{claim['id']}/sources/search",
+                        json={},
+                        auth=self.operator,
+                    )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("consent", response.json()["error"].lower())
+
+    def test_source_search_is_bounded_cached_and_never_auto_adds_evidence(self):
+        case_id, claim = self.confirmed_case()
+        path = f"/api/audits/{case_id}/claims/{claim['id']}/sources/search"
+        candidate = SourceCandidate(
+            url="https://example.org/source",
+            title="Example source",
+            snippet="Provider supplied lead",
+        )
+        with (
+            patch.dict(os.environ, {"PERPLEXITY_API_KEY": "test-key"}),
+            patch(
+                "dpp_audit.web_app.discover_sources",
+                return_value=[candidate],
+            ) as discover,
+        ):
+            first = self.client.post(path, json={}, auth=self.operator)
+            second = self.client.post(path, json={}, auth=self.operator)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(discover.call_count, 1)
+        discover.assert_called_once_with(
+            claim["text"], max_results=5, max_retries=0
+        )
+        self.assertEqual(first.json()["status"], "completed")
+        result = first.json()["results"][0]
+        self.assertEqual(result["discovery_status"], "candidate_unverified")
+        self.assertEqual(second.json()["results"][0]["id"], result["id"])
+        stored_case = self.client.get(
+            f"/api/audits/{case_id}", auth=self.operator
+        ).json()
+        self.assertEqual(stored_case["evidence"], [])
+        self.assertEqual(len(stored_case["source_searches"]), 1)
+
+    def test_source_search_missing_key_and_failed_attempt_do_not_retry(self):
+        case_id, claim = self.confirmed_case()
+        path = f"/api/audits/{case_id}/claims/{claim['id']}/sources/search"
+        with patch.dict(os.environ, {"PERPLEXITY_API_KEY": ""}):
+            missing_key = self.client.post(path, json={}, auth=self.operator)
+        self.assertEqual(missing_key.status_code, 503)
+
+        with (
+            patch.dict(os.environ, {"PERPLEXITY_API_KEY": "test-key"}),
+            patch(
+                "dpp_audit.web_app.discover_sources",
+                side_effect=RuntimeError("provider error"),
+            ) as discover,
+        ):
+            failed = self.client.post(path, json={}, auth=self.operator)
+            cached = self.client.post(path, json={}, auth=self.operator)
+        self.assertEqual(failed.status_code, 502)
+        self.assertEqual(cached.status_code, 200)
+        self.assertEqual(cached.json()["status"], "failed")
+        self.assertEqual(discover.call_count, 1)
 
 
 if __name__ == "__main__":

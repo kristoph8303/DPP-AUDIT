@@ -93,6 +93,16 @@ def init_db() -> None:
                 FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE,
                 FOREIGN KEY (claim_id) REFERENCES claims(id) ON DELETE CASCADE
             );
+            CREATE TABLE IF NOT EXISTS source_searches (
+                case_id TEXT NOT NULL,
+                claim_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                searched_at TEXT NOT NULL,
+                results_json TEXT NOT NULL DEFAULT '[]',
+                PRIMARY KEY (case_id, claim_id),
+                FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE,
+                FOREIGN KEY (claim_id) REFERENCES claims(id) ON DELETE CASCADE
+            );
             CREATE TABLE IF NOT EXISTS audit_events (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 case_id TEXT,
@@ -202,6 +212,20 @@ def get_case(case_id: str) -> dict[str, Any] | None:
                 "reviewed_by": evidence_row["reviewed_by"],
                 "reviewed_at": evidence_row["reviewed_at"],
             })
+        search_rows = conn.execute(
+            """SELECT claim_id, status, searched_at, results_json
+               FROM source_searches WHERE case_id = ? ORDER BY searched_at ASC""",
+            (case_id,),
+        ).fetchall()
+        case["source_searches"] = [
+            {
+                "claim_id": search["claim_id"],
+                "status": search["status"],
+                "searched_at": search["searched_at"],
+                "results": json.loads(search["results_json"]),
+            }
+            for search in search_rows
+        ]
         events = conn.execute(
             """SELECT actor, action, detail_json, created_at
                FROM audit_events WHERE case_id = ? ORDER BY id ASC""",
@@ -217,6 +241,84 @@ def get_case(case_id: str) -> dict[str, Any] | None:
             for event in events
         ]
     return case
+
+
+def get_source_search(case_id: str, claim_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            """SELECT claim_id, status, searched_at, results_json
+               FROM source_searches WHERE case_id = ? AND claim_id = ?""",
+            (case_id, claim_id),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "claim_id": row["claim_id"],
+        "status": row["status"],
+        "searched_at": row["searched_at"],
+        "results": json.loads(row["results_json"]),
+    }
+
+
+def start_source_search(case_id: str, claim_id: str, *, actor: str) -> bool:
+    now = utc_now()
+    with connect() as conn:
+        try:
+            conn.execute(
+                """INSERT INTO source_searches
+                   (case_id, claim_id, status, searched_at)
+                   VALUES (?, ?, 'running', ?)""",
+                (case_id, claim_id, now),
+            )
+        except sqlite3.IntegrityError:
+            return False
+        log_event(
+            conn,
+            case_id=case_id,
+            actor=actor,
+            action="source_discovery_started",
+            detail={"claim_id": claim_id, "provider": "perplexity"},
+        )
+    return True
+
+
+def finish_source_search(
+    case_id: str,
+    claim_id: str,
+    *,
+    results: list[dict[str, str]],
+    actor: str,
+) -> None:
+    with connect() as conn:
+        conn.execute(
+            """UPDATE source_searches
+               SET status = 'completed', results_json = ?
+               WHERE case_id = ? AND claim_id = ? AND status = 'running'""",
+            (json.dumps(results, sort_keys=True), case_id, claim_id),
+        )
+        log_event(
+            conn,
+            case_id=case_id,
+            actor=actor,
+            action="source_discovery_completed",
+            detail={"claim_id": claim_id, "candidate_count": len(results)},
+        )
+
+
+def fail_source_search(case_id: str, claim_id: str, *, actor: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            """UPDATE source_searches SET status = 'failed'
+               WHERE case_id = ? AND claim_id = ? AND status = 'running'""",
+            (case_id, claim_id),
+        )
+        log_event(
+            conn,
+            case_id=case_id,
+            actor=actor,
+            action="source_discovery_failed",
+            detail={"claim_id": claim_id, "provider": "perplexity"},
+        )
 
 
 def set_claim_status(

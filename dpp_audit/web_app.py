@@ -43,6 +43,7 @@ from .engine import (
     human_report,
 )
 from .local_app import _report_pdf, claim_audit_report, extract_claims
+from .perplexity_adapter import MAX_QUERY_CHARS, ProviderError, discover_sources
 
 _UI = Path(__file__).resolve().parent.parent / "ui"
 _CONSENT_VERSION = "hosted-v1"
@@ -188,7 +189,12 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
-        return {"ok": "true", "provider": "none", "service": "hosted"}
+        return {
+            "ok": "true",
+            "provider": "perplexity" if os.getenv("PERPLEXITY_API_KEY") else "none",
+            "source_search_available": str(bool(os.getenv("PERPLEXITY_API_KEY"))).lower(),
+            "service": "hosted",
+        }
 
     @app.post("/api/audits", status_code=status.HTTP_201_CREATED)
     def submit_intake(payload: IntakeRequest, request: Request) -> dict[str, Any]:
@@ -261,6 +267,84 @@ def create_app() -> FastAPI:
                 raise HTTPException(status_code=404, detail="Case not found.")
             raise HTTPException(status_code=404, detail="Claim not found.")
         return db.get_case(case_id) or {}
+
+    @app.post(
+        "/api/audits/{case_id}/claims/{claim_id}/sources/search",
+        dependencies=[Depends(require_operator)],
+    )
+    def search_claim_sources(
+        case_id: str,
+        claim_id: str,
+        actor: str = Depends(require_operator),
+    ) -> dict[str, Any]:
+        case = db.get_case(case_id)
+        if case is None:
+            raise HTTPException(status_code=404, detail="Case not found.")
+        if not case["external_provider_consent"]:
+            raise HTTPException(
+                status_code=409,
+                detail="Customer consent for external source discovery is required.",
+            )
+        claim = next(
+            (item for item in case["claims"] if item["id"] == claim_id),
+            None,
+        )
+        if claim is None:
+            raise HTTPException(status_code=404, detail="Claim not found.")
+        if claim["status"] != "confirmed":
+            raise HTTPException(
+                status_code=409,
+                detail="Confirm the claim before searching for sources.",
+            )
+        if len(claim["text"].strip()) > MAX_QUERY_CHARS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Claim text must be {MAX_QUERY_CHARS} characters or fewer for source discovery.",
+            )
+        if not os.getenv("PERPLEXITY_API_KEY"):
+            raise HTTPException(
+                status_code=503,
+                detail="Source discovery is not configured.",
+            )
+        existing = db.get_source_search(case_id, claim_id)
+        if existing is not None:
+            if existing["status"] == "running":
+                raise HTTPException(
+                    status_code=409,
+                    detail="A source search for this claim is already in progress.",
+                )
+            return existing
+        if not db.start_source_search(case_id, claim_id, actor=actor):
+            existing = db.get_source_search(case_id, claim_id)
+            if existing is not None:
+                return existing
+            raise HTTPException(status_code=409, detail="Source search could not start.")
+        try:
+            candidates = discover_sources(
+                claim["text"],
+                max_results=5,
+                max_retries=0,
+            )
+        except (ProviderError, RuntimeError, ValueError) as exc:
+            db.fail_source_search(case_id, claim_id, actor=actor)
+            raise HTTPException(
+                status_code=502,
+                detail="Source provider search failed. This claim's one search attempt has been used.",
+            ) from exc
+        results = [
+            {
+                "id": f"SRC-{uuid.uuid4().hex}",
+                **candidate.to_dict(),
+            }
+            for candidate in candidates
+        ]
+        db.finish_source_search(
+            case_id,
+            claim_id,
+            results=results,
+            actor=actor,
+        )
+        return db.get_source_search(case_id, claim_id) or {}
 
     @app.post(
         "/api/audits/{case_id}/evidence",

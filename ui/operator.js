@@ -22,6 +22,7 @@
   let extracted = [];
   let activeClaimId = null;
   let isHosted = false;
+  let sourceSearchAvailable = false;
 
   const classNames = {
     "Financial / Economic": "financial",
@@ -140,6 +141,34 @@
           '<p>' + escapeHtml(item.record.passage_or_location) + '</p><small>' + escapeHtml(item.record.source_reference) + '</small></article>';
       }).join("")
       : '<p class="operator-evidence-empty">No manual evidence has been entered for this claim.</p>';
+    const sourceSearch = (currentCase.source_searches || []).find(function (item) {
+      return item.claim_id === claim.id;
+    });
+    const sourceCandidates = sourceSearch && sourceSearch.status === "completed"
+      ? sourceSearch.results.map(function (item) {
+        return '<article class="source-candidate-card"><strong>' + escapeHtml(item.title || "Untitled source") + '</strong>' +
+          '<a href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.url) + '</a>' +
+          (item.snippet ? '<p>' + escapeHtml(item.snippet) + '</p>' : '') +
+          '<span>Perplexity discovery · unverified candidate</span>' +
+          '<button class="operator-quiet-button" type="button" data-use-source="' + escapeHtml(item.id) + '" data-claim-id="' + escapeHtml(claim.id) + '">Use URL in manual review</button></article>';
+      }).join("")
+      : "";
+    const sourceSearchPanel = isHosted && claim.status === "confirmed"
+      ? '<section class="source-discovery-panel"><h5>Source discovery · human review required</h5>' +
+        (!currentCase.external_provider_consent
+          ? '<p class="operator-evidence-empty">Customer did not consent to sending claim text to the external provider.</p>'
+          : !sourceSearchAvailable
+            ? '<p class="operator-evidence-empty">Perplexity is not configured for this service.</p>'
+            : sourceSearch
+              ? (sourceSearch.status === "completed"
+                ? (sourceCandidates || '<p class="operator-evidence-empty">No source candidates were returned.</p>')
+                : sourceSearch.status === "failed"
+                  ? '<p class="operator-evidence-empty">Search failed; this claim’s one search attempt has been used.</p>'
+                  : '<p class="operator-evidence-empty">Search is in progress.</p>')
+              : '<p>Search only uses this confirmed claim. The first search is limited to five results; no candidate is treated as evidence.</p>' +
+                '<button class="work-button" type="button" data-search-claim="' + escapeHtml(claim.id) + '">Find source candidates</button>') +
+        '</section>'
+      : "";
     const reviewActions = isHosted
       ? '<div class="claim-review-actions"><span>Human confirmation: <strong>' + escapeHtml(claim.status || "suggested") + '</strong></span>' +
         '<button class="work-button" type="button" data-review-status="confirmed" data-claim-id="' + escapeHtml(claim.id) + '">Confirm claim</button>' +
@@ -165,6 +194,7 @@
       '<div class="operator-detail-grid">' +
       '<div class="operator-detail-block"><h5>What</h5><p>“' + escapeHtml(claim.text) + '”</p></div>' +
       '<div class="operator-detail-block"><h5>Evaluation</h5><p>' + escapeHtml(ruleResult ? ruleResult.status + ": " + ruleResult.reason : "Not run") + '</p></div></div>' +
+      sourceSearchPanel +
       '<div class="local-evidence-list"><h5>Manually entered evidence · not fetched or authenticated</h5>' + evidenceHtml + '</div>' +
       evidenceForm;
     operatorDetail.hidden = false;
@@ -364,6 +394,40 @@
   });
 
   document.addEventListener("click", function (event) {
+    const searchButton = event.target.closest("[data-search-claim]");
+    if (searchButton && currentCase) {
+      const claimId = searchButton.dataset.searchClaim;
+      searchButton.disabled = true;
+      api("/api/audits/" + encodeURIComponent(currentCase.id) + "/claims/" +
+        encodeURIComponent(claimId) + "/sources/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      }).then(function () {
+        return loadCase(currentCase.id);
+      }).then(function () {
+        const selected = extracted.find(function (item) { return item.id === claimId; });
+        if (selected) renderDetail(selected);
+      }).catch(showError);
+      return;
+    }
+    const useSourceButton = event.target.closest("[data-use-source]");
+    if (useSourceButton && currentCase) {
+      const form = document.getElementById("manualEvidenceForm");
+      const search = (currentCase.source_searches || []).find(function (item) {
+        return item.claim_id === useSourceButton.dataset.claimId;
+      });
+      const candidate = search && search.results.find(function (item) {
+        return item.id === useSourceButton.dataset.useSource;
+      });
+      if (form && candidate) {
+        form.elements.source_name.value = candidate.title || "Web source";
+        form.elements.source_type.value = "web";
+        form.elements.source_reference.value = candidate.url;
+        form.elements.passage_or_location.focus();
+      }
+      return;
+    }
     const reviewButton = event.target.closest("[data-review-status]");
     if (reviewButton && currentCase) {
       const claimId = reviewButton.dataset.claimId;
@@ -435,6 +499,7 @@
 
   api("/api/health").then(function (health) {
     isHosted = health.service === "hosted";
+    sourceSearchAvailable = health.source_search_available === "true";
     return refreshCases();
   }).catch(showError);
 })();

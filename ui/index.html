@@ -51,11 +51,11 @@
       <p id="fileMessage" class="file-message" role="status"></p>
       <label class="field-label source-supplement-label" for="customerSources">Sources you want considered (optional)</label>
       <textarea id="customerSources" class="source-supplement" rows="3" placeholder="Paste source links or passages you think may help…"></textarea>
-      <p class="email-note">Submitted sources are unverified leads. They are not opened or assessed automatically. No external research provider is currently connected.</p>
+      <p class="email-note">Submitted sources are unverified leads. They are not opened or assessed automatically. If you consent, a confirmed claim may be sent to Perplexity when an operator requests source discovery.</p>
       <label class="field-label" for="contactEmail">Email for case contact (optional)</label>
       <input id="contactEmail" name="contact_email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
       <label class="consent-option"><input id="consent" type="checkbox" required> I consent to DPP-AUDIT storing this material for claim and evidence review under the service's configured retention period.</label>
-      <label class="consent-option"><input id="externalProviderConsent" type="checkbox"> I separately consent to this material being sent to an external research provider if one is enabled for this service. This does not enable provider use today.</label>
+      <label class="consent-option"><input id="externalProviderConsent" type="checkbox"> I separately consent to confirmed claim text being sent to Perplexity for source discovery. The full submitted draft is not sent by this search action, and results remain unverified until a human reviews them.</label>
       <div class="form-bottom">
         <p class="privacy-note"><span class="lock-icon" aria-hidden="true">◇</span> Submission is stored for operator review. Email is optional and is not used for automatic delivery.</p>
         <button id="previewButton" class="primary-button" type="button">Submit for review <span aria-hidden="true">→</span></button>

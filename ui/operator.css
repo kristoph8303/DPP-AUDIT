@@ -99,6 +99,13 @@
 .local-evidence-card { display: grid; gap: 4px; margin: 6px 0; padding: 9px; border: 1px solid #e1e9e4; border-radius: 6px; color: #53625d; background: #fff; font-size: 9px; overflow-wrap: anywhere; }
 .local-evidence-card > span, .local-evidence-card small { color: #788780; font-size: 8px; }
 .local-evidence-card p { margin: 0; line-height: 1.5; }
+.source-discovery-panel { display: grid; gap: 7px; margin-top: 13px; padding: 10px; border: 1px solid #dfe9e3; border-radius: 6px; background: #f5f9f6; }
+.source-discovery-panel > h5 { margin: 0; color: #53665e; font-size: 8px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.source-discovery-panel > p { margin: 0; color: #6f7e77; font-size: 9px; line-height: 1.5; }
+.source-candidate-card { display: grid; gap: 5px; padding: 9px; border: 1px solid #e1e9e4; border-radius: 6px; color: #53625d; background: #fff; font-size: 9px; overflow-wrap: anywhere; }
+.source-candidate-card a, .source-candidate-card > span { color: #788780; font-size: 8px; }
+.source-candidate-card p { margin: 0; line-height: 1.5; }
+.source-candidate-card button { justify-self: start; }
 .operator-evidence-empty { margin: 0; color: #899490; font-size: 9px; }
 .manual-evidence-form { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 13px; padding-top: 12px; border-top: 1px solid #e7ece9; }
 .manual-evidence-form > h5 { grid-column: 1 / -1; margin-bottom: 0; }

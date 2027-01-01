@@ -115,11 +115,21 @@ The topic generator remains a prompt template only. The claim colors indicate su
 The separate FastAPI app in `dpp_audit.web_app` adds SQLite-backed intake, required
 storage/review consent, optional contact email, operator HTTP Basic authentication,
 claim confirmation/exclusion, human-entered evidence review, deterministic assessment,
-and authenticated PDF download. It reuses the existing claim extractor, report renderer,
-and engine; it does not change the engine's deterministic evaluation rules. This is a
-service implementation pilot, not a claim that automated source discovery or a complete
-customer-ready operation is already running. There is no live source provider, document
-extraction, email delivery, or automated evidence collection.
+authenticated PDF download, and optional operator-triggered Perplexity source discovery.
+It reuses the existing claim extractor, report renderer, source-discovery adapter, and
+engine; it does not change the engine's deterministic evaluation rules. Discovery is
+available only when `PERPLEXITY_API_KEY` is configured, the customer separately consented
+to external processing, and the operator confirmed the claim. Only the confirmed claim
+text is sent. Each claim can trigger at most one provider request, with no automatic
+retries, at most five returned candidates, and a 600-token response limit. Provider
+usage may still incur charges.
+
+Search results are persisted as unverified source candidates, never as evidence. The
+service does not fetch or crawl candidate pages; the operator must inspect a source and
+manually record its passage, quality, support assessment, and rationale before the
+deterministic engine can use it. This remains a service implementation pilot, not a
+claim that the hosted service is deployed or fully production-ready. Document extraction,
+email delivery, and automated evidence collection are not implemented.
 
 Run locally with configured operator credentials:
 
@@ -132,7 +142,10 @@ uvicorn dpp_audit.web_app:app --host 127.0.0.1 --port 8000
 
 The customer intake is at `/`; the operator workbench at `/operator.html` prompts for
 the configured username and password. Set `ALLOWED_HOSTS` to the exact hostnames used
-in deployment. The service defaults to a 90-day retention window and purges expired
+in deployment. To enable source discovery, set `PERPLEXITY_API_KEY`; leave it blank to
+disable provider calls. Discovery is explicitly triggered from a confirmed claim in the
+operator workbench and requires the customer's separate external-provider consent. The
+service defaults to a 90-day retention window and purges expired
 cases when it starts; `DELETE /api/audits/{case_id}` is available to authenticated
 operators for earlier deletion. SQLite files must be backed up and protected as customer
 data. For a container, build with `docker build -t dpp-audit .` and run with a persistent

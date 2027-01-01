@@ -28,7 +28,26 @@ class PerplexityAdapterTests(unittest.TestCase):
         self.assertEqual(len(results), 2)
         self.assertEqual(calls[0][1]["Authorization"], "Bearer test-secret")
         self.assertEqual(calls[0][2]["temperature"], 0)
+        self.assertEqual(calls[0][2]["max_tokens"], 600)
         self.assertNotIn("test-secret", repr(results))
+
+    def test_result_count_is_bounded_and_limit_is_validated(self):
+        response = {
+            "citations": [f"https://example.org/{index}" for index in range(8)]
+        }
+        results = discover_sources(
+            "check a claim",
+            api_key="test-secret",
+            transport=lambda *args: response,
+        )
+        self.assertEqual(len(results), 5)
+        with self.assertRaisesRegex(ValueError, "max_results"):
+            discover_sources(
+                "check a claim",
+                api_key="test-secret",
+                max_results=6,
+                transport=lambda *args: response,
+            )
 
     def test_empty_query_rejected_before_transport(self):
         with self.assertRaisesRegex(ValueError, "query must not be empty"):

@@ -20,6 +20,8 @@ API_URL = "https://api.perplexity.ai/chat/completions"
 DEFAULT_MODEL = "sonar"
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_QUERY_CHARS = 500
+MAX_RESULTS = 5
+MAX_TOKENS = 600
 MAX_RETRY_DELAY = 30.0
 
 _BLOCKED_SUFFIXES = (".localhost", ".local", ".internal", ".localdomain", ".home.arpa", ".lan", ".intranet")
@@ -146,6 +148,7 @@ def discover_sources(
     *,
     api_key: str | None = None,
     model: str = DEFAULT_MODEL,
+    max_results: int = MAX_RESULTS,
     timeout: float = 30.0,
     transport: Callable[[str, dict[str, str], dict[str, Any], float], dict[str, Any]] = _http_transport,
     max_retries: int = 2,
@@ -153,6 +156,8 @@ def discover_sources(
     max_query_chars: int = MAX_QUERY_CHARS,
 ) -> list[SourceCandidate]:
     """Search for source candidates; caller must independently inspect and assess each result."""
+    if not 1 <= max_results <= MAX_RESULTS:
+        raise ValueError(f"max_results must be between 1 and {MAX_RESULTS}")
     clean_query = _CTRL_RE.sub(" ", query).strip()
     if not clean_query:
         raise ValueError("query must not be empty")
@@ -168,6 +173,7 @@ def discover_sources(
             {"role": "user", "content": clean_query},
         ],
         "temperature": 0,
+        "max_tokens": MAX_TOKENS,
     }
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     attempt = 0
@@ -186,4 +192,4 @@ def discover_sources(
         attempt += 1
     if not isinstance(payload, dict):
         raise ValueError("Perplexity response must be a JSON object")
-    return normalize_response(payload)
+    return normalize_response(payload)[:max_results]
