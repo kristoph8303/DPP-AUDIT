@@ -109,3 +109,39 @@ The app binds only to localhost, holds cases in memory, and discards them when s
 This is a local integration harness, not a secured customer service or production workflow. Claim extraction is heuristic and the workbench's fixed local reviewer identity is not real operator authentication. PDF/DOCX/ZIP intake extraction, automated source discovery, durable storage, report delivery, and public deployment are not implemented in this prototype. Source candidates and submitted leads must therefore remain outside the deterministic assessment until a real human review process has authenticated and examined them. See the [MVP handoff specification](docs/BACKEDCLAIMS_MVP_SPEC.md) for the intended product boundaries.
 
 The topic generator remains a prompt template only. The claim colors indicate subject type, not truth or writing quality. On Windows, start the same local app with `py -3.12 -m dpp_audit.local_app`.
+
+## Hosted review workflow (implementation pilot)
+
+The separate FastAPI app in `dpp_audit.web_app` adds SQLite-backed intake, required
+storage/review consent, optional contact email, operator HTTP Basic authentication,
+claim confirmation/exclusion, human-entered evidence review, deterministic assessment,
+and authenticated PDF download. It reuses the existing claim extractor, report renderer,
+and engine; it does not change the engine's deterministic evaluation rules. This is a
+service implementation pilot, not a claim that automated source discovery or a complete
+customer-ready operation is already running. There is no live source provider, document
+extraction, email delivery, or automated evidence collection.
+
+Run locally with configured operator credentials:
+
+```bash
+cp .env.example .env
+python -c "from dpp_audit.auth import hash_password; print(hash_password('choose-a-strong-password'))"
+# Put the printed hash in .env as OPERATOR_PASSWORD_HASH; replace all sample settings.
+uvicorn dpp_audit.web_app:app --host 127.0.0.1 --port 8000
+```
+
+The customer intake is at `/`; the operator workbench at `/operator.html` prompts for
+the configured username and password. Set `ALLOWED_HOSTS` to the exact hostnames used
+in deployment. The service defaults to a 90-day retention window and purges expired
+cases when it starts; `DELETE /api/audits/{case_id}` is available to authenticated
+operators for earlier deletion. SQLite files must be backed up and protected as customer
+data. For a container, build with `docker build -t dpp-audit .` and run with a persistent
+volume mounted at `/data`, plus the environment variables from `.env`.
+
+**Before real customer use:** terminate TLS at a trusted proxy, restrict network access
+to the operator interface, use a managed secrets store and encrypted persistent storage,
+test backup/restore and deletion, define a reviewed privacy/consent policy, configure
+monitoring and incident response, and review legal/data-protection obligations. The
+included in-process rate limiter is not shared across workers or replicas, and the
+single configured operator credential is a pilot control—not multi-user identity,
+roles, or production-grade account management.

@@ -4,6 +4,9 @@
   const sample = "Paris is home to one of the world’s most recognized landmarks. The Eiffel Tower’s structure was completed in 1889. It opened to the public on March 31, 1889. Visitors increased by 27% in 2025.";
   const sourceText = document.getElementById("sourceText");
   const customerSources = document.getElementById("customerSources");
+  const contactEmail = document.getElementById("contactEmail");
+  const consent = document.getElementById("consent");
+  const externalProviderConsent = document.getElementById("externalProviderConsent");
   const fileInput = document.getElementById("fileInput");
   const fileName = document.getElementById("fileName");
   const fileMessage = document.getElementById("fileMessage");
@@ -164,10 +167,12 @@
 
   document.getElementById("previewButton").addEventListener("click", async function () {
     const text = sourceText.value;
-    if (!text.trim()) {
+    if (!text.trim() || !consent.checked) {
       inputError.hidden = false;
-      inputError.textContent = "Please add some text before continuing.";
-      sourceText.focus();
+      inputError.textContent = !text.trim()
+        ? "Please add some text before continuing."
+        : "Please accept the required storage and review consent.";
+      if (!text.trim()) sourceText.focus();
       return;
     }
     const button = this;
@@ -177,12 +182,22 @@
       const response = await fetch("/api/audits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source_text: text, submitted_sources: customerSources.value })
+        body: JSON.stringify({
+          source_text: text,
+          submitted_sources: customerSources.value,
+          contact_email: contactEmail.value,
+          consent: consent.checked,
+          external_provider_consent: externalProviderConsent.checked
+        })
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not create the local test case.");
+      if (!response.ok) throw new Error(result.error || result.detail || "Could not submit the material.");
       claims = result.claims.map(function (claim) {
-        return Object.assign({}, claim, { status: "Not assessed · no source assessment" });
+        return Object.assign({}, claim, {
+          start: claim.start === undefined ? claim.start_offset : claim.start,
+          end: claim.end === undefined ? claim.end_offset : claim.end,
+          status: "Suggested · awaiting human confirmation"
+        });
       });
       localCaseId.textContent = result.id;
       renderCopy(text);
@@ -193,7 +208,7 @@
     } catch (error) {
       inputError.textContent = error.name === "TypeError"
         ? "Could not reach the local app. Start it with python -m dpp_audit.local_app."
-        : (error.message || "Could not create the local test case.");
+        : (error.message || "Could not submit the material.");
       inputError.hidden = false;
     } finally {
       button.disabled = false;

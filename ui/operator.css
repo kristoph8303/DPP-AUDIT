@@ -86,6 +86,8 @@
 .operator-claim-copy { overflow: hidden; font-size: 11px; line-height: 1.45; text-overflow: ellipsis; }
 .operator-claim-type { display: block; width: max-content; max-width: 100%; margin-top: 4px; overflow: hidden; padding: 2px 5px; border: 1px solid var(--type-color); border-radius: 99px; color: var(--type-color); background: var(--type-wash); font-size: 7px; text-overflow: ellipsis; white-space: nowrap; }
 .operator-check { width: 15px; height: 15px; accent-color: #6b8a80; cursor: pointer; }
+.claim-review-state { max-width: 90px; color: #697a73; font-size: 8px; text-align: right; text-transform: capitalize; }
+.claim-review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 8px 0 12px; color: #71807a; font-size: 9px; }
 .operator-detail { padding: 13px 14px 15px; border-top: 1px solid #e7ece9; background: #fafcfb; }
 .operator-detail-heading { display: flex; align-items: start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .operator-detail-heading h4 { margin: 0; color: #3e504b; font-size: 10px; }

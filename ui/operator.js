@@ -21,6 +21,7 @@
   let currentCase = null;
   let extracted = [];
   let activeClaimId = null;
+  let isHosted = false;
 
   const classNames = {
     "Financial / Economic": "financial",
@@ -44,7 +45,7 @@
   async function api(path, options) {
     const response = await fetch(path, options);
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Local DPP-AUDIT request failed.");
+    if (!response.ok) throw new Error(result.error || result.detail || "DPP-AUDIT request failed.");
     return result;
   }
 
@@ -86,27 +87,34 @@
   }
 
   function updateProgress() {
-    const checked = extracted.filter(function (claim) { return claim.reviewed; }).length;
-    progress.textContent = checked + " / " + extracted.length + " checked";
+    const confirmed = extracted.filter(function (claim) {
+      return claim.status === "confirmed" || claim.reviewed;
+    }).length;
+    progress.textContent = isHosted
+      ? confirmed + " / " + extracted.length + " confirmed"
+      : confirmed + " / " + extracted.length + " checked";
   }
 
   function renderList() {
     claimList.innerHTML = "";
     if (!extracted.length) {
-      claimList.innerHTML = '<p class="empty-state" style="padding:14px">No candidate claims found by the local pattern scan. It may miss claims.</p>';
+      claimList.innerHTML = '<p class="empty-state">No candidate claims found by the local pattern scan. It may miss claims.</p>';
       claimCount.textContent = "0";
-      progress.textContent = "0 / 0 checked";
+      progress.textContent = isHosted ? "0 / 0 confirmed" : "0 / 0 checked";
       return;
     }
     extracted.forEach(function (claim, index) {
       const row = document.createElement("div");
       row.className = "operator-claim-row " + typeClass(claim) + (claim.reviewed ? " is-reviewed" : "") + (activeClaimId === claim.id ? " is-selected" : "");
+      const stateControl = isHosted
+        ? '<span class="claim-review-state">' + escapeHtml(claim.status || "suggested") + '</span>'
+        : '<label aria-label="Mark claim ' + String(index + 1) + ' reviewed"><input class="operator-check" type="checkbox" data-review-id="' + escapeHtml(claim.id) + '"' + (claim.reviewed ? " checked" : "") + '></label>';
       row.innerHTML =
         '<span class="operator-claim-number">' + String(index + 1).padStart(2, "0") + '</span>' +
         '<button class="operator-claim-open" type="button" data-claim-id="' + escapeHtml(claim.id) + '" aria-pressed="' + (activeClaimId === claim.id ? "true" : "false") + '">' +
         '<span class="operator-claim-copy">' + escapeHtml(claim.text) +
         '<span class="operator-claim-type">' + escapeHtml(claim.type) + '</span></span></button>' +
-        '<label aria-label="Mark claim ' + String(index + 1) + ' reviewed"><input class="operator-check" type="checkbox" data-review-id="' + escapeHtml(claim.id) + '"' + (claim.reviewed ? " checked" : "") + '></label>';
+        stateControl;
       claimList.appendChild(row);
     });
     claimCount.textContent = String(extracted.length);
@@ -132,24 +140,33 @@
           '<p>' + escapeHtml(item.record.passage_or_location) + '</p><small>' + escapeHtml(item.record.source_reference) + '</small></article>';
       }).join("")
       : '<p class="operator-evidence-empty">No manual evidence has been entered for this claim.</p>';
+    const reviewActions = isHosted
+      ? '<div class="claim-review-actions"><span>Human confirmation: <strong>' + escapeHtml(claim.status || "suggested") + '</strong></span>' +
+        '<button class="work-button" type="button" data-review-status="confirmed" data-claim-id="' + escapeHtml(claim.id) + '">Confirm claim</button>' +
+        '<button class="operator-quiet-button" type="button" data-review-status="excluded" data-claim-id="' + escapeHtml(claim.id) + '">Exclude claim</button></div>'
+      : "";
+    const evidenceForm = isHosted && claim.status !== "confirmed"
+      ? '<p class="operator-evidence-empty">Confirm this claim before recording evidence.</p>'
+      : '<form id="manualEvidenceForm" class="manual-evidence-form" data-claim-id="' + escapeHtml(claim.id) + '">' +
+        '<h5>Add manual source assessment</h5>' +
+        '<label>Source name<input name="source_name" required maxlength="200"></label>' +
+        '<label>Source type<input name="source_type" required maxlength="100" value="official"></label>' +
+        '<label>Source reference<input name="source_reference" required maxlength="1000" placeholder="URL or document identifier"></label>' +
+        '<label>Retrieved date<input name="retrieved_date" type="date" required value="' + new Date().toISOString().slice(0, 10) + '"></label>' +
+        '<label>Quality score (0–100)<input name="quality_score" type="number" min="0" max="100" value="70" required></label>' +
+        '<label>Support assessment<select name="support"><option value="direct">Direct</option><option value="partial">Partial</option><option value="unsupported">Unsupported</option><option value="contradicted">Contradicted</option><option value="outdated">Outdated</option><option value="unclear">Unclear</option><option value="expert_review">Expert review</option></select></label>' +
+        '<label class="evidence-wide">Exact passage or location<textarea name="passage_or_location" rows="3" required maxlength="5000"></textarea></label>' +
+        '<label class="evidence-wide">Assessment rationale<input name="rationale" required maxlength="2000"></label>' +
+        '<button class="work-button evidence-wide" type="submit">Save human assessment</button></form>';
     operatorDetail.innerHTML =
       '<div class="operator-detail-heading"><div><span class="operator-detail-id">' + escapeHtml(claim.id) + ' · ' + escapeHtml(claim.type) +
       '</span><h4>Claim ' + String(foundIndex(claim) + 1).padStart(2, "0") + '</h4></div><span class="neutral-status">Not independently verified</span></div>' +
+      reviewActions +
       '<div class="operator-detail-grid">' +
       '<div class="operator-detail-block"><h5>What</h5><p>“' + escapeHtml(claim.text) + '”</p></div>' +
       '<div class="operator-detail-block"><h5>Evaluation</h5><p>' + escapeHtml(ruleResult ? ruleResult.status + ": " + ruleResult.reason : "Not run") + '</p></div></div>' +
       '<div class="local-evidence-list"><h5>Manually entered evidence · not fetched or authenticated</h5>' + evidenceHtml + '</div>' +
-      '<form id="manualEvidenceForm" class="manual-evidence-form" data-claim-id="' + escapeHtml(claim.id) + '">' +
-      '<h5>Add manual source assessment</h5>' +
-      '<label>Source name<input name="source_name" required maxlength="200"></label>' +
-      '<label>Source type<input name="source_type" required maxlength="100" value="official"></label>' +
-      '<label>Source reference<input name="source_reference" required maxlength="1000" placeholder="URL or document identifier"></label>' +
-      '<label>Retrieved date<input name="retrieved_date" type="date" required value="' + new Date().toISOString().slice(0, 10) + '"></label>' +
-      '<label>Quality score (0–100)<input name="quality_score" type="number" min="0" max="100" value="70" required></label>' +
-      '<label>Support assessment<select name="support"><option value="direct">Direct</option><option value="partial">Partial</option><option value="unsupported">Unsupported</option><option value="contradicted">Contradicted</option><option value="outdated">Outdated</option><option value="unclear">Unclear</option><option value="expert_review">Expert review</option></select></label>' +
-      '<label class="evidence-wide">Exact passage or location<textarea name="passage_or_location" rows="3" required maxlength="5000"></textarea></label>' +
-      '<label class="evidence-wide">Assessment rationale<input name="rationale" required maxlength="2000"></label>' +
-      '<button class="work-button evidence-wide" type="submit">Save manual assessment</button></form>';
+      evidenceForm;
     operatorDetail.hidden = false;
     document.querySelectorAll(".operator-claim-row").forEach(function (row) {
       row.classList.toggle("is-selected", row.querySelector("[data-claim-id]")?.dataset.claimId === claim.id);
@@ -164,7 +181,13 @@
 
   function renderCase(testCase) {
     currentCase = testCase;
-    extracted = testCase.claims;
+    extracted = testCase.claims.map(function (claim) {
+      return Object.assign({}, claim, {
+        start: claim.start === undefined ? claim.start_offset : claim.start,
+        end: claim.end === undefined ? claim.end_offset : claim.end,
+        status: claim.status || (claim.reviewed ? "confirmed" : "suggested")
+      });
+    });
     activeClaimId = null;
     source.value = testCase.source_text;
     submittedSourcesText.textContent = testCase.submitted_sources;
@@ -341,6 +364,27 @@
   });
 
   document.addEventListener("click", function (event) {
+    const reviewButton = event.target.closest("[data-review-status]");
+    if (reviewButton && currentCase) {
+      const claimId = reviewButton.dataset.claimId;
+      const claim = extracted.find(function (item) { return item.id === claimId; });
+      if (!claim) return;
+      const reviewStatus = reviewButton.dataset.reviewStatus;
+      const requestBody = isHosted
+        ? { status: reviewStatus }
+        : { reviewed: reviewStatus === "confirmed" };
+      api("/api/audits/" + encodeURIComponent(currentCase.id) +
+        "/claims/" + encodeURIComponent(claimId) + "/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody)
+      }).then(function (updated) {
+        renderCase(updated);
+        const selected = extracted.find(function (item) { return item.id === claimId; });
+        if (selected) renderDetail(selected);
+      }).catch(showError);
+      return;
+    }
     const target = event.target.closest("button[data-claim-id]");
     if (!target || !currentCase) return;
     const claim = extracted.find(function (item) { return item.id === target.dataset.claimId; });
@@ -389,5 +433,8 @@
     }
   });
 
-  refreshCases();
+  api("/api/health").then(function (health) {
+    isHosted = health.service === "hosted";
+    return refreshCases();
+  }).catch(showError);
 })();

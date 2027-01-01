@@ -5,5 +5,9 @@ venv/
 .env
 output/*
 !output/.gitkeep
+data/
+*.db
+*.db-shm
+*.db-wal
 .pytest_cache/
 .coverage
